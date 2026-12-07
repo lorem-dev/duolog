@@ -134,7 +134,7 @@ jobs:
           restore-keys: |
             go2-${{ runner.os }}-${{ runner.arch }}-${{ strategy.job-index }}-${{ hashFiles('go.sum') }}-
             go2-${{ runner.os }}-${{ runner.arch }}-${{ strategy.job-index }}-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Vet
         if: env.CODE == 'true' && matrix.part == ''
         run: go vet ./...
@@ -348,7 +348,7 @@ jobs:
             go.sum
             tools/go.sum
             tools/actionlint/go.sum
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Go modules are tidy
         run: go mod tidy -diff
       - name: Shell, YAML and workflows
@@ -484,7 +484,7 @@ jobs:
       # A config check does not find a release that cannot run, so run it.
       - name: Install shellcheck for the release hooks
         run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # A snapshot skips the step that loads the release body, so build as a release
       # and publish nothing. The tag stays on this runner: this job cannot push.
       - name: Tag this commit on the runner
