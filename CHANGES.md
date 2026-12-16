@@ -42,6 +42,8 @@
 
 ## Development
 
+## 1.11.3
+
 ### Changed
 
 - Release binaries are built with Go 1.27.5, for its `net/http` and
