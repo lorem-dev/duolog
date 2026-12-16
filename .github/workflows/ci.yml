@@ -134,7 +134,7 @@ jobs:
           restore-keys: |
             go2-${{ runner.os }}-${{ runner.arch }}-${{ strategy.job-index }}-${{ hashFiles('go.sum') }}-
             go2-${{ runner.os }}-${{ runner.arch }}-${{ strategy.job-index }}-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Vet
         if: env.CODE == 'true' && matrix.part == ''
         run: go vet ./...
@@ -319,7 +319,7 @@ jobs:
           go test ./scripts/render-install -run '^TestInstallerDash$' -count=1 -v
       - name: Vulnerability check
         if: env.CODE == 'true' && (matrix.os == 'ubuntu-latest') && matrix.part == ''
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       # Only pushes to develop save, so pull requests do not fill the
       # repository's cache space; they restore develop's newest cache.
       - name: Save the Go build and test cache
@@ -348,7 +348,7 @@ jobs:
             go.sum
             tools/go.sum
             tools/actionlint/go.sum
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Go modules are tidy
         run: go mod tidy -diff
       - name: Shell, YAML and workflows
@@ -388,7 +388,7 @@ jobs:
       - name: The arm64 binary is static and runs on Alpine and old Ubuntu
         shell: bash
         run: |
-          file "$RUNNER_TEMP/duolog-linux-arm64" | grep -q 'statically linked'
+          grep -q 'statically linked' <<<"$(file "$RUNNER_TEMP/duolog-linux-arm64")"
           for image in alpine:3.20 ubuntu:16.04; do
             echo "== $image"
             docker run --rm \
@@ -428,7 +428,7 @@ jobs:
         shell: bash
         run: |
           for binary in duolog-linux-amd64 duolog-linux-arm64; do
-            file "$RUNNER_TEMP/$binary" | grep -q 'statically linked'
+            grep -q 'statically linked' <<<"$(file "$RUNNER_TEMP/$binary")"
           done
           for image in alpine:3.10 alpine:3.20 ubuntu:14.04 ubuntu:16.04 debian:9 centos:7; do
             echo "== $image"
@@ -484,7 +484,7 @@ jobs:
       # A config check does not find a release that cannot run, so run it.
       - name: Install shellcheck for the release hooks
         run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # A snapshot skips the step that loads the release body, so build as a release
       # and publish nothing. The tag stays on this runner: this job cannot push.
       - name: Tag this commit on the runner

@@ -6,7 +6,7 @@ TOOL = go tool -modfile=tools/go.mod
 # actionlint has its own module: its yaml/v4 pin conflicts with golangci-lint's gosec.
 ACTIONLINT = go tool -modfile=tools/actionlint/go.mod
 SH_FILES = scripts/dev/bin/duolog scripts/dev/rebuild scripts/compat/smoke.sh
-SHELLCHECK_PY = 0.11.0.1
+SHELLCHECK_PY = 0.12.0.1
 YAMLLINT = 1.38.0
 
 build:

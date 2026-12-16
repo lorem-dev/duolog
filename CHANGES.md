@@ -42,6 +42,11 @@
 
 ## Development
 
+### Changed
+
+- Release binaries are built with Go 1.27.5, for its `net/http` and
+  `encoding/json` security fixes. Source builds need Go 1.27.5 or newer.
+
 ## 1.11.2
 
 ### Fixed
