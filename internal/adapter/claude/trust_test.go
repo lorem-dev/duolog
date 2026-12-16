@@ -289,8 +289,29 @@ func TestClaudeRecognizesGeneratedAndOlderHooks(t *testing.T) {
 }
 
 // managedGate is a settings file whose PreToolUse hook is the gate install
-// writes.
+// used to write in exec form.
 const managedGate = `{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"duolog","args":["gate","--agent","claude","--event","PreToolUse"],"timeout":150}]}]}}`
+
+func TestHeldGateAcceptsBothClaudeHookForms(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	environ := []string{"HOME=" + home, "USERPROFILE=" + home}
+	settings := filepath.Join(root, ".claude", "settings.json")
+	generated, err := HooksJSON(150)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range []string{managedGate, string(generated)} {
+		writeFile(t, settings, data)
+		if problem := (Trust{}).HeldGateProblem(root, environ, "duolog"); problem != "" {
+			t.Fatal(problem)
+		}
+	}
+	// Naming the gate in both halves is insufficient if one drops its decision.
+	writeFile(t, settings, strings.ReplaceAll(string(generated), "exit $LASTEXITCODE", "exit 0"))
+	if problem := (Trust{}).HeldGateProblem(root, environ, "duolog"); !strings.Contains(problem, "does not prove the gate runs") {
+		t.Fatalf("altered guard should fail the held gate check: %q", problem)
+	}
+}
 
 // Re-review 5, N3: Claude's managed settings decide which hooks run. When
 // they set allowManagedHooksOnly or disableAllHooks, the gate in the

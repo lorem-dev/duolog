@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	"github.com/lorem-dev/duolog/internal/install"
 	"github.com/lorem-dev/duolog/internal/trusthome"
@@ -207,20 +206,20 @@ func PluginHooksJSON(timeout int) ([]byte, error) {
 // events returns the hook entries of Claude in a fixed order. Timeouts are in
 // seconds.
 func events(timeout int) []install.Event {
-	handler := func(args string) install.Handler {
-		return install.Handler{Type: "command", Command: "duolog", Args: strings.Fields(args)}
+	handler := func(args string, gate bool) install.Handler {
+		return install.Handler{Type: "command", Command: install.ClaudeHookCommand(args, gate)}
 	}
 	hook := func(name string) install.Group {
-		return install.Group{Hooks: []install.Handler{handler("hook " + name + " --agent claude")}}
+		return install.Group{Hooks: []install.Handler{handler("hook "+name+" --agent claude", false)}}
 	}
 	gate := func(name string) install.Group {
-		h := handler("gate --agent claude --event " + name)
+		h := handler("gate --agent claude --event "+name, true)
 		h.Timeout = timeout
 		// Without it Claude lets the tool run when it kills the hook.
 		h.OnFailure = "block"
 		return install.Group{Hooks: []install.Handler{h}}
 	}
-	wake := handler("hook wake --agent claude")
+	wake := handler("hook wake --agent claude", false)
 	wake.AsyncRewake = true
 	return []install.Event{
 		{Name: "SessionStart", Groups: []install.Group{hook("SessionStart"), {Hooks: []install.Handler{wake}}}},

@@ -115,10 +115,9 @@ go build -o .cache/bin/duolog ./cmd/duolog
 ```
 
 On Windows, use `-o .cache/bin/duolog.exe`. Put `.cache/bin` on PATH.
-Current Claude gate hooks set `onFailure: block`; install duolog before
-using committed hooks. The older missing-binary probe lacked this
-protection. Codex hooks skip a missing binary for the lead and block a
-worker gate. See [Permissions](permissions.md#where-the-checks-run).
+If duolog is missing from PATH, the installed hooks let the lead run
+without the gate. A worker's gate blocks the tool call. See
+[Permissions](permissions.md#where-the-checks-run).
 
 ## How to install the hooks and the skill
 
@@ -196,10 +195,10 @@ changed or added stays, and install prints a note. Remove it when you no
 longer need it.
 
 Codex hooks store a POSIX command and `commandWindows` together. Claude
-hooks use `command: "duolog"` with `args` and no shell on every OS, including
-the plugin. Both hook files can be committed and shared across OSes. No Git
-Bash is needed for Claude hooks. PowerShell tool calls use the same gate as
-Bash tool calls.
+settings and the plugin use one shell command per hook. Claude runs it in
+`sh` on macOS and Linux, and in Git Bash or PowerShell on Windows. Claude
+uses PowerShell when Git Bash is missing. Both hook files can be committed
+and shared across OSes.
 
 An enabled Claude plugin supplies the hooks and skill on every OS. The
 installer skips those copies and removes older native hooks from your user

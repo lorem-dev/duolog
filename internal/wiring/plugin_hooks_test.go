@@ -66,6 +66,19 @@ func TestPluginHookDuplicate(t *testing.T) {
 		t.Error("stepped aside for an event the settings do not run")
 	}
 
+	legacy := []byte(`{"hooks":{
+		"PreToolUse":[{"hooks":[{"type":"command","command":"duolog","args":["gate","--agent","claude","--event","PreToolUse"]}]}],
+		"SessionStart":[{"hooks":[{"type":"command","command":"duolog","args":["hook","wake","--agent","claude"]}]}]
+	}}`)
+	writeFile(t, filepath.Join(other, "hooks", "hooks.json"), legacy)
+	if !PluginHookDuplicate(env(other), "PreToolUse", "gate") {
+		t.Error("legacy plugin gate did not step aside beside current native hooks")
+	}
+	writeFile(t, settings, legacy)
+	if !PluginHookDuplicate(env(plugin), "PreToolUse", "gate") || !PluginHookDuplicate(env(plugin), "SessionStart", "hook wake") {
+		t.Error("current plugin hooks did not step aside beside legacy native hooks")
+	}
+
 	// A settings gate behind a narrower matcher does not run for every tool,
 	// so the plugin's gate stays.
 	writeFile(t, settings, []byte(`{"hooks":{"PreToolUse":[{"matcher":"Read","hooks":[{"type":"command","command":"duolog","args":["gate","--agent","claude","--event","PreToolUse"]}]}]}}`))

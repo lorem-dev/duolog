@@ -68,7 +68,7 @@ func TestProjectCanDisableUserPlugin(t *testing.T) {
 	write(t, filepath.Join(home, ".claude", "settings.json"), `{"enabledPlugins":{"duolog@duolog":true}}`)
 	write(t, filepath.Join(root, ".claude", "settings.json"), `{"enabledPlugins":{"duolog@duolog":false}}`)
 	run(t, Options{Scope: "project", Agent: "claude", Home: home, Root: root})
-	if !strings.Contains(read(t, filepath.Join(root, ".claude", "settings.json")), `"command": "duolog"`) {
+	if !strings.Contains(read(t, filepath.Join(root, ".claude", "settings.json")), "then exec duolog gate --agent claude") {
 		t.Fatal("disabled plugin prevented native hook install")
 	}
 }
@@ -79,7 +79,7 @@ func TestUserPluginOverrideIgnoresDefaultHome(t *testing.T) {
 	t.Setenv("CLAUDE_CONFIG_DIR", custom)
 	write(t, filepath.Join(home, ".claude", "settings.json"), `{"enabledPlugins":{"duolog@duolog":true}}`)
 	run(t, Options{Scope: "user", Agent: "claude", Home: home, Root: root})
-	if !strings.Contains(read(t, filepath.Join(custom, "settings.json")), `"command": "duolog"`) {
+	if !strings.Contains(read(t, filepath.Join(custom, "settings.json")), "then exec duolog gate --agent claude") {
 		t.Fatal("read the default home despite CLAUDE_CONFIG_DIR")
 	}
 }
@@ -192,8 +192,7 @@ func TestTelemetryInstallKeepsOneHookPerEvent(t *testing.T) {
 				Sandbox json.RawMessage `json:"sandbox"`
 				Hooks   map[string][]struct {
 					Hooks []struct {
-						Command string   `json:"command"`
-						Args    []string `json:"args"`
+						Command string `json:"command"`
 					} `json:"hooks"`
 				} `json:"hooks"`
 			}
@@ -213,16 +212,16 @@ func TestTelemetryInstallKeepsOneHookPerEvent(t *testing.T) {
 				for _, group := range doc.Hooks[event] {
 					for _, h := range group.Hooks {
 						if IsOurCommand(h.Command) {
-							seen[strings.Join(h.Args, " ")]++
+							seen[h.Command]++
 						}
 					}
 				}
 				if len(seen) == 0 {
 					t.Fatalf("%s has no duolog hook:\n%s", event, got)
 				}
-				for args, n := range seen {
+				for command, n := range seen {
 					if n != 1 {
-						t.Fatalf("%s: %q installed %d times", event, args, n)
+						t.Fatalf("%s: %q installed %d times", event, command, n)
 					}
 				}
 			}

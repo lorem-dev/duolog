@@ -137,11 +137,11 @@ Claude peer:
 - Claude: the duolog gate hooks are in a settings file, or the duolog plugin
   is enabled and installed for the user or for this project, and
   `disableAllHooks` is off. For a worker or peer at level `plan` or in a
-  read-only role, each `PreToolUse` hook that names the gate must also be
-  exactly the command `duolog install` writes,
-  `duolog gate --agent claude --event PreToolUse`, with no comment or other
-  shell text, and its program must be the `duolog` on the worker's PATH or
-  an absolute path to that same file. In duolog's own checkout the dev hook
+  read-only role, each `PreToolUse` hook that names the gate must use the
+  exact shell command that `duolog install` writes. An earlier direct call
+  to `duolog gate --agent claude --event PreToolUse` also counts if it runs
+  the `duolog` on the worker's PATH or uses an absolute path to that file.
+  In duolog's own checkout the dev hook
   `exec "$CLAUDE_PROJECT_DIR"/scripts/dev/bin/duolog gate --agent claude
   --event PreToolUse` counts too, exactly so, when that file is the dev
   launcher. The hook must not be `async` or `asyncRewake`, and must have no
@@ -1020,9 +1020,8 @@ An agent treats a hook it kills as a failed hook, and the tool call can go on:
 
 - Claude Code blocks the call only when the hook sets `onFailure: "block"`,
   which `duolog install` writes on the gate hooks and which needs Claude Code
-  2.1.295 or later. It also blocks every tool call when the `duolog` program
-  cannot start, so a project that commits these hooks needs duolog on each
-  contributor's `PATH`.
+  2.1.295 or later. When `duolog` is missing from PATH, the shell guard lets
+  the lead run without the gate and blocks a worker's tool call.
 - Codex has no such setting. The gate's own earlier deny is the only guard.
 
 The lead's hooks repeat open asks until answered or expired; see
@@ -1082,15 +1081,16 @@ that reads it is not verified.
 ## Where the checks run
 
 The gate is a hook: `duolog gate --agent <agent> --event <event>`, for
-`PreToolUse` and `PermissionRequest`. Claude runs it directly with `command`
-and `args`, without a shell. Current gate hooks set `onFailure: block`;
-install duolog before using committed hooks. The older missing-binary probe
-lacked this protection; see the
-[historical probe](research/2026-10-30-live-verification.md#missing-binary).
+`PreToolUse` and `PermissionRequest`. Claude runs one shell command in `sh`
+on macOS and Linux, and in Git Bash on Windows. On Windows without Git Bash,
+it uses PowerShell. Codex stores a command for each platform. When duolog
+is missing from PATH, the lead runs without the gate and a worker's gate
+blocks the call. Other hooks exit quietly. Claude gate hooks set
+`onFailure: block` to block the call if the hook times out.
 
 Delegate and peer put the running duolog executable's directory first on
 the worker's PATH so hooks find the same binary. Keep it there for the
-session. Codex keeps its POSIX and Windows guards.
+session.
 
 ## A Codex lead that starts a Claude worker
 

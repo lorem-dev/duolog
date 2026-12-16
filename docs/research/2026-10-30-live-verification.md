@@ -609,9 +609,12 @@ UserPromptSubmit, PreToolUse and PostToolUse, with that executable absent.
 Under `claude -p`, the tool ran, the process exited 0, and stderr was empty.
 With a present binary, the same form's PreToolUse deny was honored.
 
-The probe had no `onFailure: block`; current installed gate hooks set it.
-Interactive failure display was not measured, and no replayable probe was
-retained. See [current hook behavior](../permissions.md#where-the-checks-run).
+The probe omitted `onFailure: block`. Claude Code 2.1.346 blocked tool calls
+when an exec-form gate with that setting could not start duolog. Current
+hooks use a shell guard that lets the lead run without duolog and blocks
+the call for a worker's gate. On Windows without Git Bash, Claude runs the
+hook in PowerShell. See
+[current hook behavior](../permissions.md#where-the-checks-run).
 
 ## Why worker panes must not receive model switches
 

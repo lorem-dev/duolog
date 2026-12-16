@@ -229,6 +229,28 @@ func ourPart(raw json.RawMessage) (string, bool) {
 	return string(data), true
 }
 
+const claudeHookPrefix = "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog "
+
+// MissingWorkerGate is what a Claude worker's gate hook prints when duolog is
+// not on PATH. It holds no quote, backtick, dollar or #, so it is safe in
+// both shells.
+const MissingWorkerGate = "duolog is not on PATH, so the gate of this duolog worker blocks the call"
+
+// ClaudeHookCommand renders the same command for POSIX sh and PowerShell.
+// In sh the backticks hold a comment, and the second line is a comment. In
+// PowerShell the first backtick escapes # and <# ... #> hides the sh guard.
+// where.exe searches only PATH and avoids PowerShell's module search.
+// A worker gate that blocks says why on stderr, which Claude shows the model.
+func ClaudeHookCommand(args string, gate bool) string {
+	sh := claudeHookPrefix + args + "; "
+	ps := `#> >$null; & ([Environment]::SystemDirectory + '\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog ` + args + `; exit $LASTEXITCODE }; `
+	if gate {
+		sh += `elif [ "${DUOLOG_DEPTH:-0}" -ge 1 ] 2>/dev/null; then echo '` + MissingWorkerGate + `' >&2; exit 2; `
+		ps += `if ($env:DUOLOG_DEPTH -match '^0*[1-9][0-9]*$') { [Console]::Error.WriteLine('` + MissingWorkerGate + `'); exit 2 }; `
+	}
+	return sh + "fi; exit 0\n" + ps + "exit 0"
+}
+
 // IsOurCommand shares handler recognition with trust and startup checks.
 func IsOurCommand(command string) bool {
 	if rest, ok := devLauncherRest(command); ok {
@@ -244,6 +266,7 @@ func IsOurCommand(command string) bool {
 		return IsOurCommand(body)
 	}
 	for _, prefix := range []string{
+		claudeHookPrefix,
 		"if command -v duolog; then exec duolog ",
 		"if (Get-Command duolog) { duolog ",
 		// The Windows guard of older releases, so install replaces it.

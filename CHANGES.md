@@ -47,6 +47,11 @@
 - Release binaries are built with Go 1.27.5, for its `net/http` and
   `encoding/json` security fixes. Source builds need Go 1.27.5 or newer.
 
+### Fixed
+
+- Committed Claude hooks and plugin hooks let the lead work without duolog
+  on PATH. A worker's gate still blocks tool calls when duolog is missing.
+
 ## 1.11.2
 
 ### Fixed

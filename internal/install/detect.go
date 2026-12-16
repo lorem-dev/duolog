@@ -119,17 +119,21 @@ func (g HookGroup) IsGate(i int) bool {
 }
 
 // GateProgram returns the program of handler i when it is exactly the gate
-// that duolog install writes for agent and event: a program named duolog,
-// then gate --agent <agent> --event <event>, as a command with args or as one
-// command of plain words, with no comment or other shell text. IsGate only
-// recognises the gate's name, so it also accepts a hook that never runs it.
+// for agent and event: the shell guard ClaudeHookCommand writes for that
+// gate, or a program named duolog followed by gate --agent <agent> --event
+// <event> as args or plain words. The guard names the agent in its own
+// arguments. IsGate only recognises the gate's name.
 func (g HookGroup) GateProgram(i int, agent, event string) (string, bool) {
 	h := g.Hooks[i]
 	if h.Type != "command" {
 		return "", false
 	}
 	program, args := h.Command, h.Args
+	want := []string{"gate", "--agent", agent, "--event", event}
 	if len(args) == 0 {
+		if h.Command == ClaudeHookCommand(strings.Join(want, " "), true) {
+			return "duolog", true
+		}
 		if strings.ContainsAny(h.Command, "#;&|$`'\"<>(){}[]*?~!\\=%^\n\r") {
 			return "", false
 		}
@@ -139,7 +143,7 @@ func (g HookGroup) GateProgram(i int, agent, event string) (string, bool) {
 		}
 		program, args = words[0], words[1:]
 	}
-	if program == "" || strings.ContainsAny(program, "\n\r") || !slices.Equal(args, []string{"gate", "--agent", agent, "--event", event}) {
+	if program == "" || strings.ContainsAny(program, "\n\r") || !slices.Equal(args, want) {
 		return "", false
 	}
 	base := program[strings.LastIndexAny(program, `/\`)+1:]

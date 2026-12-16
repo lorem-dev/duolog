@@ -4,7 +4,7 @@ package testbin
 
 import "os/exec"
 
-// HookProcess starts Claude directly and runs Codex through its POSIX shell.
+// HookProcess runs a shell command or starts a legacy Claude hook directly.
 func HookProcess(command string, args ...string) *exec.Cmd {
 	if command == "duolog" {
 		return exec.Command(command, args...)

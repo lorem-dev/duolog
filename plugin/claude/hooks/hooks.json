@@ -5,14 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "gate",
-              "--agent",
-              "claude",
-              "--event",
-              "PermissionRequest"
-            ],
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog gate --agent claude --event PermissionRequest; elif [ \"${DUOLOG_DEPTH:-0}\" -ge 1 ] 2>/dev/null; then echo 'duolog is not on PATH, so the gate of this duolog worker blocks the call' >&2; exit 2; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog gate --agent claude --event PermissionRequest; exit $LASTEXITCODE }; if ($env:DUOLOG_DEPTH -match '^0*[1-9][0-9]*$') { [Console]::Error.WriteLine('duolog is not on PATH, so the gate of this duolog worker blocks the call'); exit 2 }; exit 0",
             "timeout": 630,
             "onFailure": "block"
           }
@@ -24,13 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "PostToolUse",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook PostToolUse --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook PostToolUse --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       }
@@ -40,13 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "PreCompact",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook PreCompact --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook PreCompact --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       }
@@ -56,14 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "gate",
-              "--agent",
-              "claude",
-              "--event",
-              "PreToolUse"
-            ],
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog gate --agent claude --event PreToolUse; elif [ \"${DUOLOG_DEPTH:-0}\" -ge 1 ] 2>/dev/null; then echo 'duolog is not on PATH, so the gate of this duolog worker blocks the call' >&2; exit 2; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog gate --agent claude --event PreToolUse; exit $LASTEXITCODE }; if ($env:DUOLOG_DEPTH -match '^0*[1-9][0-9]*$') { [Console]::Error.WriteLine('duolog is not on PATH, so the gate of this duolog worker blocks the call'); exit 2 }; exit 0",
             "timeout": 630,
             "onFailure": "block"
           }
@@ -75,13 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "SessionEnd",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook SessionEnd --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook SessionEnd --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       }
@@ -91,13 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "SessionStart",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook SessionStart --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook SessionStart --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       },
@@ -105,13 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "wake",
-              "--agent",
-              "claude"
-            ],
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook wake --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook wake --agent claude; exit $LASTEXITCODE }; exit 0",
             "asyncRewake": true
           }
         ]
@@ -122,13 +78,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "Stop",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook Stop --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook Stop --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       }
@@ -138,13 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "duolog",
-            "args": [
-              "hook",
-              "UserPromptSubmit",
-              "--agent",
-              "claude"
-            ]
+            "command": "echo `# <#` >/dev/null; if command -v duolog >/dev/null 2>&1; then exec duolog hook UserPromptSubmit --agent claude; fi; exit 0\n#> >$null; & ([Environment]::SystemDirectory + '\\where.exe') /Q ([char]36 + 'PATH:duolog'); if ($LASTEXITCODE -eq 0) { duolog hook UserPromptSubmit --agent claude; exit $LASTEXITCODE }; exit 0"
           }
         ]
       }

@@ -72,6 +72,45 @@ func TestCheckFreshInstallIsCurrent(t *testing.T) {
 	}
 }
 
+func TestClaudeCheckUpgradeAndUninstallBothHookForms(t *testing.T) {
+	home, root := setup(t)
+	o := Options{Scope: "project", Agent: "claude", Home: home, Root: root}
+	path := filepath.Join(root, ".claude", "settings.json")
+	const legacy = `{"hooks":{"PreToolUse":[
+		{"hooks":[{"type":"command","command":"first-foreign-hook"}]},
+		{"hooks":[{"type":"command","command":"duolog","args":["gate","--agent","claude","--event","PreToolUse"],"timeout":630,"onFailure":"block"}]},
+		{"hooks":[{"type":"command","command":"last-foreign-hook"}]}
+	]}}`
+	assertRemoved := func() {
+		t.Helper()
+		if err := Remove(o); err != nil {
+			t.Fatal(err)
+		}
+		got := read(t, path)
+		if strings.Contains(got, "duolog") || !strings.Contains(got, "first-foreign-hook") || !strings.Contains(got, "last-foreign-hook") {
+			t.Fatalf("uninstall should remove only duolog's hooks:\n%s", got)
+		}
+	}
+	write(t, path, legacy)
+	assertRemoved()
+
+	run(t, o)
+	write(t, path, legacy)
+	if s := check(t, o)["claude"]; !s.Installed || !slices.Contains(s.Changed, path) || s.Err != nil {
+		t.Fatalf("legacy hooks should be installed and out of date: %+v", s)
+	}
+	run(t, o)
+	current(t, check(t, o)["claude"])
+	got := read(t, path)
+	first := strings.Index(got, "first-foreign-hook")
+	gate := strings.Index(got, "then exec duolog gate --agent claude --event PreToolUse")
+	last := strings.Index(got, "last-foreign-hook")
+	if first < 0 || gate <= first || last <= gate || strings.Contains(got, `"args"`) {
+		t.Fatalf("the new gate should replace the old gate in place:\n%s", got)
+	}
+	assertRemoved()
+}
+
 // A skill the person edited is theirs: install leaves it, so it is a line
 // for the person and not an install that is out of date.
 func TestCheckEditedSkillIsLeft(t *testing.T) {

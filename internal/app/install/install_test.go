@@ -168,7 +168,7 @@ func TestPreservesForeignHooks(t *testing.T) {
 	if a < 0 || b < a || !strings.Contains(got, "other-c") || !strings.Contains(got, `"model": "opus"`) {
 		t.Fatalf("foreign content lost or reordered:\n%s", got)
 	}
-	if !strings.Contains(got, `"command": "duolog"`) {
+	if !strings.Contains(got, "then exec duolog gate --agent claude") {
 		t.Fatalf("our hook missing:\n%s", got)
 	}
 	// The backup stays out of the work tree, where git add -A would pick it up.
@@ -478,7 +478,7 @@ func TestGuards(t *testing.T) {
 						if !strings.Contains(h.Command, "then exec duolog") || !strings.HasPrefix(h.CommandWindows, "powershell -NoProfile -NonInteractive -Command ") {
 							t.Fatal(h)
 						}
-					} else if h.Command != "duolog" || len(h.Args) == 0 || h.CommandWindows != "" || strings.Contains(string(data), `"shell"`) {
+					} else if !strings.Contains(h.Command, "then exec duolog") || !strings.Contains(h.Command, "\n#> >$null;") || len(h.Args) != 0 || h.CommandWindows != "" || strings.Contains(string(data), `"shell"`) {
 						t.Fatal(h)
 					}
 				}
@@ -622,7 +622,7 @@ func TestClaudePluginEnabledKeepsSharedHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept := read(t, path)
-	if !strings.Contains(kept, `"gate"`) || !strings.Contains(kept, "enabledPlugins") {
+	if !strings.Contains(kept, "then exec duolog gate --agent claude") || !strings.Contains(kept, "enabledPlugins") {
 		t.Fatalf("shared hooks should stay:\n%s", kept)
 	}
 	if !hasNote(r, "duolog's hooks stay in "+filepath.Join(".claude", "settings.json"), "step aside") {
@@ -638,7 +638,7 @@ func TestClaudePluginEnabledKeepsSharedHooks(t *testing.T) {
 	userPath := filepath.Join(home, ".claude", "settings.json")
 	write(t, userPath, strings.Replace(read(t, userPath), "{", `{"enabledPlugins":{"duolog@duolog":true},`, 1))
 	run(t, user)
-	if s := read(t, userPath); strings.Contains(s, `"gate"`) || !strings.Contains(s, "enabledPlugins") {
+	if s := read(t, userPath); strings.Contains(s, "duolog gate") || !strings.Contains(s, "enabledPlugins") {
 		t.Errorf("user hooks should go and foreign keys stay:\n%s", s)
 	}
 }
