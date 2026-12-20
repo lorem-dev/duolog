@@ -11,6 +11,9 @@ import (
 
 const RuleState = "duolog state"
 
+// TaskDirEnv carries the task folder created by delegate to its worker's gate.
+const TaskDirEnv = "DUOLOG_TASK_DIR"
+
 // RuleReport names the allow for a peer writing its own report file.
 const RuleReport = "peer report"
 
@@ -81,13 +84,7 @@ func stateFile(work, cwd, target string) stateEntry {
 	if work == "" {
 		return stateMissing
 	}
-	if cwd == "" {
-		cwd = work
-	}
-	name := pathutil.Slashes(expandHome(target))
-	if !pathutil.IsAbs(name) {
-		name = pathutil.Slashes(cwd) + "/" + name
-	}
+	name := statePath(work, cwd, target)
 	// A path that leaves the folder again, as .duolog/../src does, names no
 	// path inside it; one that stays inside is refused when it holds a .., as
 	// a symlink before the .. would lead elsewhere than the clean spelling.
@@ -101,6 +98,18 @@ func stateFile(work, cwd, target string) stateEntry {
 		return stateOther
 	}
 	return stateWalk(parts, at)
+}
+
+// statePath places target without cleaning away any of its path segments.
+func statePath(work, cwd, target string) string {
+	if cwd == "" {
+		cwd = work
+	}
+	name := pathutil.Slashes(expandHome(target))
+	if !pathutil.IsAbs(name) {
+		name = pathutil.Slashes(cwd) + "/" + name
+	}
+	return name
 }
 
 // stateWalk looks up each part of a clean path from the part at index at
@@ -219,7 +228,7 @@ func recursiveStateRead(a Action, parts []string, uncertain bool) bool {
 		if !recursive && name != "rg" {
 			continue
 		}
-		targets, _ := readCommandTargets(part)
+		targets, _ := readCommandTargets(part, false)
 		if override && len(targets) == 0 {
 			targets = []string{"."}
 		}
@@ -237,8 +246,13 @@ func recursiveStateRead(a Action, parts []string, uncertain bool) bool {
 // plain file that the state rule allows is judged as a file by
 // readTargetDecision, as cat and the Read tool are.
 func stateSearchRoot(a Action, target string, recursive, override bool) bool {
-	if !override && stateSearchFile(a.Work, a.Cwd, target) {
-		return false
+	if !override {
+		if access := sharedStateRead(a, target, workTarget(a, target)); access != outsideSharedState {
+			return access == blockedSharedState
+		}
+		if stateSearchFile(a.Work, a.Cwd, target) {
+			return false
+		}
 	}
 	return stateRoot(a.Work, a.Cwd, target) || (recursive || override) && coversState(a.Work, a.Cwd, a.State, target)
 }

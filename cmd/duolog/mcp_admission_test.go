@@ -35,7 +35,7 @@ func fakeMCPWorkerStart(argv []string) error {
 }
 
 func TestMCPDelegateReportsAdmissionWaitUntilHandback(t *testing.T) {
-	for _, reason := range []string{"waiting for codex quota", "waiting for a codex session slot"} {
+	for _, reason := range []string{"checking codex admission", "reading codex quota", "waiting for a codex session slot"} {
 		t.Run(reason, func(t *testing.T) {
 			d, _, _ := mcpDelegateProject(t)
 			shortWait(t, time.Second)

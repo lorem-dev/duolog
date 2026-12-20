@@ -42,8 +42,11 @@ type DelegateInput struct {
 	Needs          []string `json:"needs,omitempty"`
 	Wait           *bool    `json:"wait,omitempty"` // nil waits; false returns after admission resolves or waits
 	SkipPreflight  bool     `json:"skip_preflight,omitempty"`
-	TimeoutMinutes int      `json:"timeout_minutes,omitempty"`
-	Force          bool     `json:"force,omitempty"` // start a worker for a small task too
+	TimeoutMinutes int      `json:"timeout_minutes,omitempty"` // how long the call waits
+	// WorkerTimeoutMinutes is how long each worker run may take, cut to
+	// limits.worker_timeout_minutes; 0 takes that limit.
+	WorkerTimeoutMinutes int  `json:"worker_timeout_minutes,omitempty"`
+	Force                bool `json:"force,omitempty"` // start a worker for a small task too
 	// Worktree is the checkout to run in, or to find a result's task path
 	// in: a path, or a name under .worktrees, as for peer open.
 	Worktree string `json:"worktree,omitempty"`

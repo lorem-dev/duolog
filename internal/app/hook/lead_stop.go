@@ -53,7 +53,7 @@ func leadStop(ctx context.Context, e Env) Output {
 	if err != nil {
 		return Output{}
 	}
-	data, err := take(ctx, e, &state{cfg: cfg, reg: reg, bus: b.Within(ctx), lead: lead})
+	data, err := takeFor(ctx, e, &state{cfg: cfg, reg: reg, bus: b.Within(ctx), lead: lead}, true)
 	if err != nil {
 		return Output{}
 	}

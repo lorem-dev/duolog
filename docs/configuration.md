@@ -275,7 +275,7 @@ gate preflight; see
 |---|---|
 | `wire` | The bus line limits and the inline size |
 | `skill_tests` | `ask` (default), `always` or `never` for cross-model skill tests. Save a local preference with `duolog skill test --remember`. See [Skill tests](skills.md) |
-| `limits` | Live sessions and the size of a task the lead may do itself. See [below](#how-many-sessions-run-at-once) |
+| `limits` | Live sessions, how long a worker may run, and the size of a task the lead may do itself. See [below](#how-many-sessions-run-at-once) and [How long a worker may run](#how-long-a-worker-may-run) |
 | `routing` | Pace balancing of subscriptions. See [above](#how-duolog-balances-subscriptions-by-pace) |
 | `models` | The agent and the prices for each alias. They drive admission of paid runs and the estimates of `duolog stats` and telemetry. Claude cache writes cost 1.25 times `input` for the five-minute cache and 2 times for the one-hour cache |
 | `agents` | Which registered agents may run tasks, with `enabled: true` or `false`. One key per agent: `claude`, `codex`, ... The built-in agents are on; any other registered agent is off until you switch it on. `agents.codex.skills_dir` sets Codex's project skills folder; see [below](#where-codex-keeps-its-project-skills) |
@@ -760,6 +760,48 @@ limits:
 `duolog quota` and `duolog doctor` show each agent's live sessions, its tier
 and the window that decided it, and the total, such as
 `sessions 3 of 10 in all`.
+
+## How long a worker may run
+
+duolog stops a delegate worker that runs past its run limit, so that a worker
+that hangs does not keep its session slot. You set the limit; the lead
+may ask for less for one delegation, never more.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `limits.worker_timeout_minutes` | `30` | Minutes each worker run may take, from 1 to 1440 (24 hours) |
+
+The limit applies to every worker run of a delegation: the first run, a run
+again after a login, and the fallback after a quota end. A delegation started
+with MCP `wait: false` takes the same limit. So do calibration and judge
+runs, which ask for no shorter limit.
+
+The lead asks for a shorter limit in one of two ways:
+
+| Where | Option | Example |
+|---|---|---|
+| CLI | `duolog delegate --worker-timeout` | `--worker-timeout 90m` or `2h` |
+| MCP `delegate` tool | `worker_timeout_minutes` | `"worker_timeout_minutes": 90` |
+
+A request above `limits.worker_timeout_minutes` is cut to it, and the result
+line says so, such as
+`worker timeout 180m cut to 60m (limits.worker_timeout_minutes)`. Without a
+request, the config limit applies. MCP `timeout_minutes` is a different
+value: it limits only how long the `delegate` call waits for the result, not
+the worker.
+
+A worker stopped at its limit fails with the error code `timeout`. Its line
+names the limit and how to raise it. For longer work, raise the key in your
+user config:
+
+```yaml
+limits:
+  worker_timeout_minutes: 180
+```
+
+The shared `.duolog/config.yaml` may only lower the limit, since a longer run
+spends more of your account. A higher value there is ignored, and
+`duolog doctor` says so.
 
 ## How a worker borrows the lead's MCP server
 

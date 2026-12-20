@@ -27,12 +27,14 @@ func slotReason(reason string) bool {
 }
 
 // line is a request's place in the queue: its ticket, "" while it holds
-// none, its process, its deadline, zero for none, and whether it may wait.
+// none, its process, its deadline, zero for none, whether it may wait, and
+// where its admission stage goes, nil for nowhere.
 type line struct {
 	ticket  string
 	owner   paidrules.Owner
 	expires time.Time
 	wait    bool
+	stage   *stager
 }
 
 // entry is the outcome of one locked admission attempt: the decision and the

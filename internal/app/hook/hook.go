@@ -289,10 +289,10 @@ func observeCheckout(o *session.LeadObservation, lead session.Lead, e Env) {
 
 // receive renders the lead's unread lines and names the peers of the
 // peer-idle messages among them, each once.
-func receive(s *state) (data []byte, idle []string, err error) {
+func receive(s *state, stop bool) (data []byte, idle []string, err error) {
 	err = s.bus.Consume(session.Address(s.lead), func(held, unread [][]byte) [][]byte {
 		var keep [][]byte
-		data, keep = present(s.bus.Directory(), held, unread, time.Now())
+		data, keep = presentFor(s.bus.Directory(), held, unread, time.Now(), stop)
 		idle = idlePeers(unread)
 		return keep
 	})
@@ -302,7 +302,12 @@ func receive(s *state) (data []byte, idle []string, err error) {
 // take receives the lead's unread lines, then calls PeerIdle for the peer-idle
 // messages among them.
 func take(ctx context.Context, e Env, s *state) ([]byte, error) {
-	data, idle, err := receive(s)
+	return takeFor(ctx, e, s, false)
+}
+
+// takeFor is take for a Stop when stop is true (presentFor).
+func takeFor(ctx context.Context, e Env, s *state, stop bool) ([]byte, error) {
+	data, idle, err := receive(s, stop)
 	if err == nil {
 		followIdle(ctx, e, s, idle)
 	}

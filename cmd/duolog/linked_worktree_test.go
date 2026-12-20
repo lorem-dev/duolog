@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,7 +83,7 @@ func TestLinkedWorktreeUsesOwnTaskCwdGateAndSync(t *testing.T) {
 	}
 	putWorktreeFile(t, filepath.Join(main, ".git", "HEAD"), "ref: refs/heads/main\n")
 	putWorktreeFile(t, filepath.Join(main, ".git", "config"), "[core]\nrepositoryformatversion = 0\nbare = false\n")
-	work := t.TempDir()
+	work := filepath.Join(main, ".worktrees", "feature")
 	meta := filepath.Join(main, ".git", "worktrees", "feature")
 	putWorktreeFile(t, filepath.Join(meta, "HEAD"), "ref: refs/heads/feature\n")
 	putWorktreeFile(t, filepath.Join(meta, "commondir"), "../..\n")
@@ -128,6 +129,70 @@ func TestLinkedWorktreeUsesOwnTaskCwdGateAndSync(t *testing.T) {
 	if !strings.HasPrefix(spec.TaskDir, s.Dir) {
 		t.Fatal("task state left shared project root")
 	}
+	t.Run("worker task files", func(t *testing.T) {
+		t.Setenv("DUOLOG_DEPTH", "1")
+		t.Setenv("DUOLOG_LEAD", "lead-123456")
+		t.Setenv("DUOLOG_ROLE", "implement")
+		taskDir := ""
+		for _, pair := range spec.Process.Env {
+			if value, ok := strings.CutPrefix(pair, policy.TaskDirEnv+"="); ok {
+				taskDir = value
+			}
+		}
+		if taskDir != spec.TaskDir {
+			t.Fatal("worker environment does not name its task folder")
+		}
+		t.Setenv(policy.TaskDirEnv, taskDir)
+		shortAskWait(t)
+		check := func(t *testing.T, tool, key, value string, allow bool) {
+			t.Helper()
+			data, _ := json.Marshal(map[string]any{"cwd": work, "tool_name": tool, "tool_input": map[string]string{key: value}})
+			out, err := gateCommand(t, string(data), "gate", "--agent", "claude", "--event", "PreToolUse")
+			denied := strings.Contains(out, `"permissionDecision":"deny"`) && strings.Contains(out, "duolog state is not readable by workers")
+			if err != nil || allow && out != "" || !allow && !denied {
+				t.Errorf("%s %q allow=%v: %s %v", tool, value, allow, out, err)
+			}
+		}
+		checkReads := func(t *testing.T, name string, allow bool) {
+			t.Helper()
+			for _, call := range []struct{ tool, key, value string }{
+				{"Read", "file_path", name},
+				{"Bash", "command", "cat " + filepath.ToSlash(name)},
+				{"Bash", "command", "sed -n 1,5p " + filepath.ToSlash(name)},
+			} {
+				check(t, call.tool, call.key, call.value, allow)
+			}
+		}
+		card := filepath.Join(spec.TaskDir, "task.md")
+		answer := filepath.Join(spec.TaskDir, "answer.json")
+		other := filepath.Join(s.Dir, "tasks", "other", "task.md")
+		local := filepath.Join(s.Dir, "config.local.yaml")
+		log := filepath.Join(spec.TaskDir, "stdout.log")
+		for _, name := range []string{answer, other, local, log} {
+			putWorktreeFile(t, name, "{}\n")
+		}
+		checkReads(t, card, true)
+		checkReads(t, answer, true)
+		check(t, "Bash", "command", "rg -F done "+filepath.ToSlash(answer), true)
+		check(t, "Bash", "command", "cat "+filepath.ToSlash(card)+" "+filepath.ToSlash(other), false)
+		t.Run("without task identity", func(t *testing.T) {
+			t.Setenv(policy.TaskDirEnv, "")
+			checkReads(t, card, false)
+		})
+		for _, name := range []string{other, local, log, filepath.Join(s.Dir, "tasks", "*", "task.md"), spec.TaskDir + "/../" + filepath.Base(spec.TaskDir) + "/task.md"} {
+			checkReads(t, name, false)
+		}
+		t.Run("symlinks", func(t *testing.T) {
+			inside := filepath.Join(s.Dir, "tasks", "linked")
+			outside := filepath.Join(work, "linked")
+			for _, link := range []string{inside, outside} {
+				if err := os.Symlink(spec.TaskDir, link); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+				checkReads(t, filepath.Join(link, "task.md"), false)
+			}
+		})
+	})
 	path := policy.RelativeTarget(root, filepath.Join(work, "nested"), "../a.go")
 	if path != "a.go" {
 		t.Fatalf("gate used main checkout: %s", path)

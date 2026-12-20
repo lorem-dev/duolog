@@ -575,6 +575,12 @@
           "type": "integer",
           "minimum": 0,
           "description": "Seconds a delegation waits for a free session slot, first come first served; defaults to 60. The shared project config may only lower it."
+        },
+        "worker_timeout_minutes": {
+          "type": "integer",
+          "maximum": 1440,
+          "minimum": 1,
+          "description": "Minutes a delegate worker may run before duolog stops it, for every run of a delegation; defaults to 30, at most 1440. A delegation may ask for less with --worker-timeout or worker_timeout_minutes, never more. The shared project config may only lower it."
         }
       },
       "additionalProperties": false,

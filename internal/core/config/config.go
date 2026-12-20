@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -212,6 +213,25 @@ type Limits struct {
 	MaxTotalSessions   int          `yaml:"max_total_sessions" jsonschema_description:"Most live sessions of all agents together: running workers and open peer panes of every lead and project; defaults to 10. The shared project config may only lower it." jsonschema:"minimum=1"`
 	SessionsByTier     SessionTiers `yaml:"sessions_by_tier" jsonschema_description:"Most live sessions per agent by its measured subscription tier; defaults to 3, 5 and 10. Only the user config may raise a tier above its default; every other config may only lower it. Raising one tier does not raise the next."`
 	SessionWaitSeconds int          `yaml:"session_wait_seconds" jsonschema_description:"Seconds a delegation waits for a free session slot, first come first served; defaults to 60. The shared project config may only lower it." jsonschema:"minimum=0"`
+	// WorkerTimeoutMinutes bounds every worker run of a delegation; a
+	// delegation may ask for less, never more.
+	WorkerTimeoutMinutes int `yaml:"worker_timeout_minutes" jsonschema_description:"Minutes a delegate worker may run before duolog stops it, for every run of a delegation; defaults to 30, at most 1440. A delegation may ask for less with --worker-timeout or worker_timeout_minutes, never more. The shared project config may only lower it." jsonschema:"minimum=1,maximum=1440"`
+}
+
+// Worker run limits in minutes, for limits.worker_timeout_minutes.
+const (
+	DefaultWorkerTimeoutMinutes = 30
+	MaxWorkerTimeoutMinutes     = 24 * 60
+)
+
+// WorkerTimeout is the longest a delegate worker may run: the configured
+// minutes, or DefaultWorkerTimeoutMinutes when none are set.
+func (l Limits) WorkerTimeout() time.Duration {
+	minutes := l.WorkerTimeoutMinutes
+	if minutes <= 0 {
+		minutes = DefaultWorkerTimeoutMinutes
+	}
+	return time.Duration(minutes) * time.Minute
 }
 
 type Model struct {

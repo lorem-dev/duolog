@@ -80,7 +80,7 @@ func innerReadDeny(p config.Policy, lead LeadRules, m mode.Mode, a Action, words
 	if !readOnlyCommand(line) {
 		return nil
 	}
-	targets, _ := readCommandTargets(line)
+	targets, _ := readCommandTargets(line, false)
 	for _, target := range withTopPathspecs(a, commandWords(line), targets) {
 		if d, _ := readTargetDecision(p, lead, m, a, a.Shell, target, commandWords(line)); d.Kind == Deny {
 			return &d

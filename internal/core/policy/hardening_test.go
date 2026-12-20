@@ -44,7 +44,7 @@ func TestUncertainWordsKeepNamedStatePaths(t *testing.T) {
 			}
 		})
 	}
-	targets, reason := readCommandTargets("cat .duolog/decisions.ndjson x*")
+	targets, reason := readCommandTargets("cat .duolog/decisions.ndjson x*", false)
 	if len(targets) != 2 || reason == "" {
 		t.Fatal(targets, reason)
 	}

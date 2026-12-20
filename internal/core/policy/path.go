@@ -18,6 +18,10 @@ func outside(path string) bool {
 	return pathutil.Outside(path)
 }
 
+func cleanPath(path string) string {
+	return pathutil.Clean(path)
+}
+
 // workTarget places a path that a command in a names, as written, from a's
 // work root, as RelativeTarget does.
 func workTarget(a Action, target string) string {

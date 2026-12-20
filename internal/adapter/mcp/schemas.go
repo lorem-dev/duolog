@@ -34,7 +34,8 @@ const (
 		`"skip_preflight":{"type":"boolean"},` +
 		`"force":{"type":"boolean"},` +
 		`"worktree":{"type":"string"},` +
-		`"timeout_minutes":{"type":"integer","minimum":1}` +
+		`"timeout_minutes":{"type":"integer","minimum":1},` +
+		`"worker_timeout_minutes":{"type":"integer","minimum":1}` +
 		`}}`
 
 	peerSchema = `{"type":"object","properties":{` +
@@ -67,17 +68,17 @@ func Tools() []Tool {
 		},
 		{
 			Name:        ToolPeer,
-			Description: "Drive a live Rex peer: open, send a task, wait (returns after timeout_minutes, default 10), answer its question, status, close, list.",
+			Description: "Drive a live Rex peer: open, send, wait (up to timeout_minutes, default 10), answer, status, close, list.",
 			InputSchema: json.RawMessage(peerSchema),
 		},
 		{
 			Name:        ToolAnswerAsk,
-			Description: "Allow or deny a worker's or peer's permission ask by number, as duolog allow/deny does.",
+			Description: "Allow or deny a worker's or peer's ask by number, like duolog allow/deny.",
 			InputSchema: json.RawMessage(answerAskSchema),
 		},
 		{
 			Name:        ToolStatus,
-			Description: "Live peers, open asks with numbers, running and finished delegations, load and quota.",
+			Description: "Live peers, numbered open asks, running and done delegations, load and quota.",
 			InputSchema: json.RawMessage(statusSchema),
 		},
 	}

@@ -78,7 +78,7 @@ JSON from the bus:
 
 ```text
 ask 15287 peer-x: exec go test ./...; duolog allow 15287 or duolog deny 15287, 95s left
-ask 15288 peer-x: exec cat ../x (person); the person runs duolog allow 15288 or duolog deny 15288, 110s left
+ask 15288 peer-x: exec cat ../x (person); the person runs duolog allow 15288 or duolog deny 15288 in a separate terminal, 110s left
 status peer-x: pane closed
 notice duolog/plugin: plugin offered
 ```
@@ -87,7 +87,8 @@ An ask line carries its number, the peer, the command cut to 80 characters,
 how to answer it, and the seconds before its asker is denied. `(person)` marks
 an ask only the person may answer. An ask that was answered or has expired
 before the hook runs is not shown. Every other ask is shown, and each later
-hook shows it again until it is answered or expires. The hook keeps open asks
+prompt hook shows it again until it is answered or expires; the `Stop` hook
+does not repeat a person-only ask. The hook keeps open asks
 with the held messages, so `duolog inbox` prints them too, and after that the
 hooks stop showing them. When more than 5 other messages arrive at once, the
 hook shows the newest 3 of them and one line, `and N more: duolog inbox`. That
@@ -107,7 +108,13 @@ sees mail on its next prompt.
 Keep a background `duolog peer wait <id>` with a completion notification for
 each busy peer. After relaying gate ask N, use `--after-ask N` to keep waiting
 through its answer or expiry. Claude's `Stop` hook reminds a lead that has no
-live wait for a busy peer. It also delivers mail that arrived before Stop.
+live wait for a busy peer. It also delivers mail that arrived before Stop and
+repeats the open asks the lead may answer. It does not repeat an open
+person-only ask: the lead cannot answer it. A `Stop` that reads a new one
+from the inbox blocks once, with a line that tells the person to answer it in
+a separate terminal. An ask that a subagent's hook read first, or that
+arrives during a repeated `Stop`, waits for the next prompt hook, which keeps
+showing it until it is answered or expires.
 
 ## What remains unverified
 

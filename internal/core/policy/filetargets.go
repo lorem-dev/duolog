@@ -610,10 +610,7 @@ func fileTargetDeny(p config.Policy, lead LeadRules, m mode.Mode, a Action, part
 		}
 	}
 	for _, target := range append(targets.reads, targets.paths...) {
-		if a.Work != "" {
-			target = RelativeTarget(a.Work, a.Cwd, expandHome(target))
-		}
-		d := Evaluate(p, lead, m, Action{Kind: "read", Target: target, Role: a.Role, Shell: shell})
+		d := Evaluate(p, lead, m, readOperand(a, shell, target))
 		if d.Kind == Deny {
 			d.Reason = "a file this command reads: " + d.Reason
 			return d, true

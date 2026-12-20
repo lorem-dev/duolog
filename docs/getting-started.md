@@ -308,14 +308,21 @@ notice and no output file. A worker's asks behave as for a foreground
 `duolog delegate`: the gate denies them and the worker lists the commands in
 `needs`. With `wait: false`, duolog first resolves admission. A known lead
 placement returns `run_here` before any quota read or session wait. Otherwise,
-the call returns when a worker starts or admission waits. A `running` reply
-includes `wait_reason` while waiting for quota or a session slot. The `status`
+the call returns once admission starts or a worker starts. A `running` reply
+includes `wait_reason`, which names the step admission is on: `checking
+<agent> admission`, `reading <agent> quota` or `waiting for a <agent> session
+slot`. A task
+that does not fit the quota is refused at once and does not wait. The `status`
 tool and `action: result` show the same reason. The lead can then choose to
 do the task itself. A wait can still end in `run_here` if admission refuses
 every candidate.
 
 A waiting call defaults to, and is capped at, 10 minutes; the MCP client's
-own timeout may be shorter. A timed-out call leaves the run running. To
+own timeout may be shorter. `timeout_minutes` sets only this wait. The worker
+itself may run up to `limits.worker_timeout_minutes`, 30 by default; the lead
+may ask for less with `worker_timeout_minutes`. See
+[Configuration](configuration.md#how-long-a-worker-may-run). A timed-out call
+leaves the run running. To
 wait again, call `delegate` with `action: result` and `task_path` set to the
 returned id. A task path relative to the server project also works, including
 paths inside a configured Git submodule. Results by id include those

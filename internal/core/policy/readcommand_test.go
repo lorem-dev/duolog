@@ -25,7 +25,7 @@ func TestRecursiveReadCommandTargets(t *testing.T) {
 		{"rg --hidden --regexp=token", []string{"."}},
 		{"grep --directories=recurse token", []string{".", "recurse"}},
 	} {
-		targets, reason := readCommandTargets(tc.command)
+		targets, reason := readCommandTargets(tc.command, false)
 		if !slices.Equal(targets, tc.want) || reason == "" {
 			t.Errorf("%q: %v, %q; want %v and an ask reason", tc.command, targets, reason, tc.want)
 		}

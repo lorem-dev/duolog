@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/lorem-dev/duolog/internal/app/paidruns"
+	"github.com/lorem-dev/duolog/internal/app/paidruns/paidrunstest"
 	"github.com/lorem-dev/duolog/internal/core/account"
 	"github.com/lorem-dev/duolog/internal/core/config"
 	corelaunch "github.com/lorem-dev/duolog/internal/core/launch"
 	"github.com/lorem-dev/duolog/internal/core/mode"
+	"github.com/lorem-dev/duolog/internal/core/paidrules"
 )
 
 func TestKnownPlacementSkipsAccountAdmission(t *testing.T) {
@@ -59,7 +61,84 @@ func TestKnownPlacementSkipsAccountAdmission(t *testing.T) {
 	}
 }
 
-func TestAdmissionReportsQuotaAndSessionWaits(t *testing.T) {
+// lowUsage reads a subscription with its weekly window at weekly percent and
+// its five-hour window at 1%. It counts the reads in reads and checks that
+// each runs under the read's wait reason.
+func lowUsage(t *testing.T, weekly float64, reason *string, reads *int) func(context.Context, corelaunch.Process) (account.Snapshot, error) {
+	return func(ctx context.Context, p corelaunch.Process) (account.Snapshot, error) {
+		*reads++
+		if *reason != "reading "+p.Agent+" quota" {
+			t.Errorf("a quota read ran under %q", *reason)
+		}
+		s, err := paidrunstest.Subscription(ctx, p)
+		s.Windows[0].UsedPercent, s.Windows[1].UsedPercent = 1, weekly
+		return s, err
+	}
+}
+
+// A fresh read of an account at 3% with no paid_runs cap set admits the
+// worker at once: the reasons name the check and the read, never a wait for
+// quota or a slot, and nothing waits.
+func TestAdmissionWithLowUsageDoesNotWaitForQuota(t *testing.T) {
+	h := newHarness(t)
+	h.cfg.Routing.Balance = "off"
+	h.lead("claude", mode.Ask, "high")
+	if paidrules.OptedIn(h.cfg.PaidRuns, "codex") {
+		t.Fatal("the test needs codex without a paid_runs cap")
+	}
+	var reason string
+	var reasons []string
+	reads := 0
+	h.gate.Cache = paidrunstest.Cache(lowUsage(t, 3, &reason, &reads))
+	h.gate.Wait = func(context.Context, time.Duration) error {
+		t.Fatal("low usage waited")
+		return nil
+	}
+	out, err := h.runWith("implement", Options{
+		AdmissionWait: func(s string) { reason = s; reasons = append(reasons, s) },
+		Waiting:       func(on bool) { t.Errorf("low usage waited for a slot: %v", on) },
+	})
+	if err != nil || out.RunHere != nil || reads == 0 {
+		t.Fatalf("low usage: %+v %v, %d reads", out, err, reads)
+	}
+	h.requireCalls(1)
+	want := []string{"checking codex admission", "reading codex quota", "checking codex admission", ""}
+	if !slices.Equal(reasons, want) {
+		t.Fatalf("reasons %q, want %q", reasons, want)
+	}
+}
+
+// A task that does not fit a quota window is refused at once, without a
+// wait: no reason ever says it waits for quota or a slot, and the lead's
+// line names the window.
+func TestAdmissionQuotaRefusalDoesNotWait(t *testing.T) {
+	h := newHarness(t)
+	h.cfg.Routing.Balance = "off"
+	h.lead("claude", mode.Ask, "high")
+	var reason string
+	var reasons []string
+	reads := 0
+	h.gate.Cache = paidrunstest.Cache(lowUsage(t, 99, &reason, &reads))
+	h.gate.Wait = func(context.Context, time.Duration) error {
+		t.Fatal("a quota refusal waited")
+		return nil
+	}
+	out, err := h.runWith("implement", Options{
+		AdmissionWait: func(s string) { reason = s; reasons = append(reasons, s) },
+		Waiting:       func(on bool) { t.Errorf("a quota refusal waited for a slot: %v", on) },
+	})
+	if err != nil || out.RunHere == nil || !strings.Contains(out.Line, "no window headroom") {
+		t.Fatalf("quota refusal: %+v %v", out, err)
+	}
+	h.requireCalls(0)
+	for _, r := range reasons {
+		if strings.HasPrefix(r, "waiting for") {
+			t.Fatalf("a quota refusal showed a wait: %q", reasons)
+		}
+	}
+}
+
+func TestAdmissionReportsReadAndSessionWaits(t *testing.T) {
 	h := newHarness(t)
 	h.cfg.Routing.Balance = "off"
 	if _, err := h.run("implement"); err != nil {
@@ -96,7 +175,10 @@ func TestAdmissionReportsQuotaAndSessionWaits(t *testing.T) {
 	if err != nil || out.RunHere == nil || reason != "" {
 		t.Fatalf("after wait: %+v %v; reason %q", out, err, reason)
 	}
-	if !slices.Contains(reasons, "waiting for codex quota") || !slices.Contains(reasons, "waiting for a codex session slot") || !slices.Equal(waiting, []bool{true, false}) {
+	// The gate's cache still holds the first run's read: no read runs, and
+	// the only wait is for the slot.
+	want := []string{"checking codex admission", "waiting for a codex session slot", ""}
+	if !slices.Equal(reasons, want) || !slices.Equal(waiting, []bool{true, false}) {
 		t.Fatalf("wait callbacks: %q %v", reasons, waiting)
 	}
 }

@@ -7,6 +7,17 @@ import (
 	"strings"
 )
 
+// operandFields returns the words of a part after its first one, and none for
+// an empty part, such as an empty quoted word after a keyword, which names
+// nothing to deny.
+func operandFields(part string) []string {
+	words := strings.Fields(part)
+	if len(words) == 0 {
+		return nil
+	}
+	return words[1:]
+}
+
 // lastWrapper returns the wrapper right in front of the program of a
 // command's words, or "" when the program stands first, after assignments.
 func lastWrapper(words []string) string {

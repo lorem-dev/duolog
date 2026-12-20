@@ -45,7 +45,7 @@ func fileOptionGlob(words []string) bool {
 // filteredGrepReads proves loses its own, and what a Git read takes from the
 // top of the repository is listed too.
 func judgedTargets(p config.Policy, lead LeadRules, m mode.Mode, a Action, part string) ([]string, string) {
-	targets, reason := readCommandTargets(part)
+	targets, reason := readCommandTargets(part, a.cdRead)
 	words := commandWords(part)
 	targets = withTopPathspecs(a, words, targets)
 	switch {

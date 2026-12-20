@@ -138,7 +138,7 @@ func TestQuotedSpacesAndDevNullRedirectsInReads(t *testing.T) {
 			t.Errorf("%q: %q, uncertain %v", tc.command, parts, uncertain)
 			continue
 		}
-		if targets, reason := readCommandTargets(parts[0]); !slices.Equal(targets, tc.want) || reason != "" {
+		if targets, reason := readCommandTargets(parts[0], false); !slices.Equal(targets, tc.want) || reason != "" {
 			t.Errorf("%q: %q (%s), want %q", tc.command, targets, reason, tc.want)
 		}
 	}
@@ -237,7 +237,7 @@ func TestRgValueOptionsAndFiles(t *testing.T) {
 		{"rg -A 3 needle src", []string{"src"}},
 		{"grep --include x needle src/a.go", []string{"src/a.go"}},
 	} {
-		targets, reason := readCommandTargets(tc.command)
+		targets, reason := readCommandTargets(tc.command, false)
 		if reason != "" || len(targets) != len(tc.targets) {
 			t.Errorf("%q: %v (%s), want %v", tc.command, targets, reason, tc.targets)
 			continue

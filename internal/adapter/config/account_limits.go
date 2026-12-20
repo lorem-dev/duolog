@@ -35,6 +35,11 @@ var accountLimits = []accountLimit{
 		func(c *config.Config) float64 { return float64(c.Limits.SessionsByTier.Large) }},
 	{"limits.session_wait_seconds", false, atLeast(0), "must be 0 or more", true,
 		func(c *config.Config) float64 { return float64(c.Limits.SessionWaitSeconds) }},
+	// A longer worker run spends more of the account, so a shared project may
+	// only lower it.
+	{"limits.worker_timeout_minutes", false, func(v float64) bool { return v >= 1 && v <= config.MaxWorkerTimeoutMinutes },
+		fmt.Sprintf("must be 1 to %d minutes", config.MaxWorkerTimeoutMinutes), true,
+		func(c *config.Config) float64 { return float64(c.Limits.WorkerTimeoutMinutes) }},
 	{"balance.max_age_seconds", false, atLeast(1), "must be above 0", true,
 		func(c *config.Config) float64 { return float64(c.Balance.MaxAgeSeconds) }},
 	{"balance.min_interval_share", true, func(v float64) bool { return v > 0 && v <= 1 }, "must be above 0 and at most 1", false,

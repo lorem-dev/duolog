@@ -27,7 +27,8 @@
       "Medium": 5,
       "Large": 10
     },
-    "SessionWaitSeconds": 60
+    "SessionWaitSeconds": 60,
+    "WorkerTimeoutMinutes": 30
   },
   "Models": {
     "astra": {

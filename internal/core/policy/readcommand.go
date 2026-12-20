@@ -254,30 +254,15 @@ const recursiveSearchReason = "a recursive search can read files that policy den
 
 // readCommandTargets lists the paths a read-only command reads. A non-empty
 // reason means that a person has to decide, even when named paths are known.
-func readCommandTargets(command string) (targets []string, reason string) {
+// cdRead marks a command that runs after a tracked cd (Action.cdRead).
+func readCommandTargets(command string, cdRead bool) (targets []string, reason string) {
 	words := commandWords(command)
 	if len(words) == 0 {
 		return nil, ""
 	}
 	name, args := strings.ToLower(words[0]), words[1:]
-	switch name {
-	case "pwd", "get-location":
-		return nil, ""
-	case "git":
-		return gitTargets(args)
-	case "find":
-		for _, word := range args {
-			if strings.HasPrefix(word, "-") && !isFindSymlinkOption(word) {
-				break
-			}
-			if !strings.HasPrefix(word, "-") {
-				targets = append(targets, word)
-			}
-		}
-		return checkTargets(targets)
-	case "jq":
-		files, _ := jqFiles(args)
-		return checkTargets(files)
+	if targets, reason, ok := namedReadTargets(name, words, cdRead); ok {
+		return targets, reason
 	}
 	recursive := recursiveSearch(name, args)
 	if recursive {
@@ -347,6 +332,9 @@ func readCommandTargets(command string) (targets []string, reason string) {
 	}
 	// Option values can name additional files, but do not replace a recursive
 	// search's implicit working-directory root.
+	if cdRead && len(targets) == 0 && (name == "rg" || name == "grep" && recursive) {
+		return values, "name the search path after a directory change"
+	}
 	if recursive && len(targets) == 0 {
 		targets = []string{"."}
 	}
@@ -368,9 +356,9 @@ func readTargetDecision(p config.Policy, lead LeadRules, m mode.Mode, a Action, 
 	// A stream device holds no file, and a redirect such as > /dev/null can
 	// read here as a file the command reads: only a deny counts.
 	device := streamDevice(expandHome(written))
-	target := workTarget(a, written)
-	if strings.ContainsAny(target, "*?[{") {
-		if statePattern(target) {
+	read := readOperand(a, shell, written)
+	if strings.ContainsAny(read.Target, "*?[{") {
+		if read.sharedState == blockedSharedState || statePattern(read.Target) {
 			return Decision{Kind: Deny, Reason: "duolog state is not readable by workers", Rule: RuleState, Mode: m}, true
 		}
 		return Decision{}, false
@@ -380,13 +368,11 @@ func readTargetDecision(p config.Policy, lead LeadRules, m mode.Mode, a Action, 
 	if stateFile(a.Work, a.Cwd, written) == stateOther {
 		return Decision{Kind: Deny, Reason: "duolog state is not readable by workers", Rule: RuleState, Mode: m}, true
 	}
-	own := ownTempRead(a, written) || ownTempTarget(a, words, written)
-	d := Evaluate(p, lead, m, Action{
-		Kind: "read", Target: target, Role: a.Role, Shell: shell, OwnResult: own,
-		taskRead:  taskReadWord(a, written, searchable(p, lead, a)),
-		agentRead: outside(target) && agentReadWord(a, written, searchable(p, lead, a)),
-		revision:  revision,
-	})
+	read.OwnResult = ownTempRead(a, written) || ownTempTarget(a, words, written)
+	read.taskRead = taskReadWord(a, written, searchable(p, lead, a))
+	read.agentRead = outside(read.Target) && agentReadWord(a, written, searchable(p, lead, a))
+	read.revision = revision
+	d := Evaluate(p, lead, m, read)
 	d.Reason = "read command: " + d.Reason
 	return d, d.Kind == Deny || d.Kind != Allow && !device
 }

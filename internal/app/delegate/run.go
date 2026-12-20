@@ -96,9 +96,10 @@ type Options struct {
 	// it defaults to the current work root.
 	WorkRoot string
 	// MaxTurns caps the worker's turns where its CLI has a flag for it
-	// (Claude); 0 sets no cap.
-	MaxTurns                     int
-	EscalateFrom, EscalateReason string
+	// (Claude); 0 sets no cap. WorkerTimeoutMinutes is the run limit the lead
+	// asked for, cut to limits.worker_timeout_minutes; 0 takes that limit.
+	MaxTurns, WorkerTimeoutMinutes int
+	EscalateFrom, EscalateReason   string
 	// ProtectedRoots are the telemetry and balance roots the command resolved;
 	// they reach the worker's launch settings.
 	ProtectedRoots []string
@@ -227,10 +228,12 @@ func Run(ctx context.Context, d Deps, r Request) (out Outcome, err error) {
 	ref := filepath.ToSlash(filepath.Join("tasks", filepath.Base(dir), "task.md"))
 	worker := "duolog/worker"
 	var warning string
-	// notices are migration lines claimed for this lead and the line of a
-	// free run that spent paid overage; every line that ends this run
-	// carries them, whichever way it ends.
-	notices := reminders
+	// notices are migration lines claimed for this lead, the line of a
+	// worker run limit request cut to the config's (workerSpec sets the
+	// limit of every run) and the line of a free run that spent paid
+	// overage; every line that ends this run carries them, whichever way it
+	// ends.
+	notices := withLimitNotice(reminders, resolveWorkerLimit(cfg, opts.WorkerTimeoutMinutes))
 	var firstFailure error
 	// quotaEnded says an agent's quota ended in this run, so the line that
 	// hands the task to the lead names it as answerPointer names paths.
@@ -329,18 +332,7 @@ func Run(ctx context.Context, d Deps, r Request) (out Outcome, err error) {
 		worker = route.Agent + "/" + role
 		paidruns.SaveDefaultPaceState(route.Ahead)
 		if route.IsFallback {
-			from := priorAgent
-			if from == "" {
-				from = cfg.Roles[role].Use.Agent
-				if ro.Use != nil {
-					from = ro.Use.Agent
-				}
-			}
-			moved := fmt.Sprintf("role %s moved from %s to %s model=%s effort=%s", role, from, route.Agent, route.Model, route.Effort)
-			if route.Reason != "" {
-				moved += "; " + route.Reason
-			}
-			if err = send(worker, address, "status", moved, ref); err != nil {
+			if err = send(worker, address, "status", fallbackStatus(route, role, priorAgent, cfg, ro), ref); err != nil {
 				return out, err
 			}
 		}
@@ -389,7 +381,7 @@ func Run(ctx context.Context, d Deps, r Request) (out Outcome, err error) {
 		// worker mode's DUOLOG_NATIVE, DUOLOG_MODE when an entry applies, and
 		// the task's Read paths go through the build with the run id, so the
 		// account gate admits the environment the worker runs with.
-		runEnv := workerRunEnv(att.run, wm, reads)
+		runEnv := workerRunEnv(att.run, dir, wm, reads)
 		var base corelaunch.Process
 		if base, err = workerEnv(d.Build, workerInput(cfg, route, variant, leadID, role, root, opts.ProtectedRoots, runEnv, opts.Needs)); err != nil {
 			return out, err
@@ -715,7 +707,7 @@ func Run(ctx context.Context, d Deps, r Request) (out Outcome, err error) {
 				continue
 			}
 			if out.Result.Interrupted {
-				out.Line = "role " + role + " interrupted"
+				out.Line, err = interruptedLine(role, resolveWorkerLimit(cfg, opts.WorkerTimeoutMinutes), out.Result, err)
 				if sendErr := send(worker, address, "status", out.Line, ref); sendErr != nil {
 					err = errors.Join(err, sendErr)
 				}

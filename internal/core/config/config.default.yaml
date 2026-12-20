@@ -47,6 +47,7 @@ limits:
     medium: 5              # a window about 5 times larger
     large: 10              # a window about 20 times larger
   session_wait_seconds: 60 # a delegation waits this long for a free slot
+  worker_timeout_minutes: 30 # a delegate worker stops after this; at most 1440
 
 # How far quota reads and learned window rates are trusted. The shared
 # .duolog/config.yaml may only make these stricter.

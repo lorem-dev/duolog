@@ -106,7 +106,8 @@ const (
 // Budget, for a calibration step, is what the approved plan still allows it:
 // admission refuses a task that does not fit, and a calibration step waits
 // for a slot only with Budget.WaitForSession. Waiting, when set, hears true
-// once the request starts to wait for a slot and false when it stops.
+// once the request starts to wait for a slot and false when it stops. Stage,
+// when set, hears each change of what the admission is doing, as Stage says.
 type Request struct {
 	Input                                launch.ProcessInput
 	Family, Role, Class, ExistingSession string
@@ -116,6 +117,37 @@ type Request struct {
 	Wait                                 time.Duration
 	Budget                               *paidrules.StepBudget
 	Waiting                              func(bool)
+	Stage                                func(Stage)
+}
+
+// Stage is what an admission is doing, for a caller that shows why it
+// waits. No stage waits for quota: a task that does not fit a window or the
+// cap is refused at once.
+type Stage int
+
+const (
+	// StageCheck reconciles the account state, estimates the task and
+	// decides under the state's lock.
+	StageCheck Stage = iota + 1
+	// StageRead reads the agent's quota anew: a CLI start or more, with one
+	// retry of a read that timed out.
+	StageRead
+	// StageSlot waits in the queue for a session slot or the one-task rule.
+	StageSlot
+)
+
+// stager passes each change of stage to fn.
+type stager struct {
+	fn   func(Stage)
+	last Stage
+}
+
+func (s *stager) set(v Stage) {
+	if s == nil || s.fn == nil || s.last == v {
+		return
+	}
+	s.last = v
+	s.fn(v)
 }
 
 // Permit is an admitted launch: the process to run, built for this
@@ -244,6 +276,9 @@ func SessionWait(cfg *config.Config) time.Duration {
 // in place of a transient failure. A run that used overage keeps the next
 // admissions at subscription_overage until a successful read made after it.
 // A refusal is a *Refusal; other errors mean the state or the build failed.
+//
+// req.Stage hears StageCheck for each attempt, StageRead only while a read
+// anew runs, not for a cached one, and StageSlot before each wait for a slot.
 func (g *Gate) Acquire(ctx context.Context, req Request) (Permit, error) {
 	if err := g.check(req); err != nil {
 		return Permit{}, err
@@ -262,7 +297,7 @@ func (g *Gate) Acquire(ctx context.Context, req Request) (Permit, error) {
 		return Permit{}, err
 	}
 	start := g.now()
-	l := &line{owner: req.Owner, wait: wait != 0}
+	l := &line{owner: req.Owner, wait: wait != 0, stage: &stager{fn: req.Stage}}
 	if wait > 0 {
 		l.expires = start.Add(wait)
 	}
@@ -300,7 +335,7 @@ func (g *Gate) Acquire(ctx context.Context, req Request) (Permit, error) {
 		if wait > 0 {
 			step = min(step, l.expires.Sub(now))
 		}
-		if err := g.wait(ctx, step); err != nil {
+		if err := g.slotWait(ctx, l, step); err != nil {
 			return Permit{}, errors.Join(fmt.Errorf("paid runs: waiting for a %s session: %w", req.Input.Agent, err),
 				g.Store.leave(ctx, l))
 		}
@@ -371,10 +406,7 @@ func (g *Gate) attemptOnce(ctx context.Context, req Request, id string, l *line,
 		return Permit{}, Admission{}, refuse(paidrules.Assessment{}, ReasonNotAllowed,
 			"set paid_runs."+agent+".allow with daily_cap_usd above 0"), nil
 	}
-	if err := g.reconcile(ctx); err != nil {
-		return Permit{}, Admission{}, nil, err
-	}
-	p, s, a, readErr := g.Cache.Get(ctx, g.build(ctx, req), g.Config, account.RunEvidence{}, fresh)
+	p, s, a, readErr := g.read(ctx, req, l.stage, fresh)
 	if a.Agent == "" {
 		return Permit{}, Admission{}, nil, readErr
 	}
@@ -471,6 +503,26 @@ func (g *Gate) attemptOnce(ctx context.Context, req Request, id string, l *line,
 	r := refuse(a, e.Reason, windowDetail(e.Reason, agent, est, a))
 	r.counts(e, in, tier.Tier, est)
 	return Permit{}, in, r, nil
+}
+
+// read reconciles the account state, then builds req's process and reads its
+// quota through the cache, reporting each stage to st. A failed
+// reconciliation returns its error with an empty assessment.
+func (g *Gate) read(ctx context.Context, req Request, st *stager, fresh bool) (launch.Process, account.Snapshot, paidrules.Assessment, error) {
+	st.set(StageCheck)
+	if err := g.reconcile(ctx); err != nil {
+		return launch.Process{}, account.Snapshot{}, paidrules.Assessment{}, err
+	}
+	reading := paidstore.WithReadStart(ctx, func() { st.set(StageRead) })
+	p, s, a, readErr := g.Cache.Get(reading, g.build(ctx, req), g.Config, account.RunEvidence{}, fresh)
+	st.set(StageCheck)
+	return p, s, a, readErr
+}
+
+// slotWait reports StageSlot for l, then waits d.
+func (g *Gate) slotWait(ctx context.Context, l *line, d time.Duration) error {
+	l.stage.set(StageSlot)
+	return g.wait(ctx, d)
 }
 
 // counts fills in the numbers of a refused admission: the estimate, the

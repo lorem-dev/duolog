@@ -175,9 +175,9 @@ func outsideWrite(changed, writes []string) []string {
 }
 
 // workerRunEnv is what a worker's gate reads besides duolog's own names: the
-// run id, the worker mode's variables and the Read paths of its task.
-func workerRunEnv(runID string, wm workerMode, reads []string) []string {
-	env := append([]string{"DUOLOG_RUN=" + runID}, wm.env()...)
+// run id, the worker mode's variables, the task folder and its Read paths.
+func workerRunEnv(runID, taskDir string, wm workerMode, reads []string) []string {
+	env := append([]string{"DUOLOG_RUN=" + runID, policy.TaskDirEnv + "=" + taskDir}, wm.env()...)
 	if len(reads) > 0 {
 		env = append(env, policy.TaskReadsEnv+"="+policy.TaskReadsValue(reads))
 	}

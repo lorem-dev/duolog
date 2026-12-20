@@ -12,8 +12,13 @@ import (
 // quote, escape, expansion, substitution or operator.
 var plainAssignment = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*)=([^$` + "`" + `()<>;|&'"\\\s]*)$`)
 
-// envOrOutsideAllow is namedEnvAllow, then outsideReadAllow, for Evaluate.
+// envOrOutsideAllow is the delegate's own task file read, then namedEnvAllow,
+// then outsideReadAllow, for Evaluate. From a linked worktree, the task file
+// lies in the main checkout's state, which no outside rule may grant.
 func envOrOutsideAllow(p config.Policy, lead LeadRules, m mode.Mode, a Action, readAsk *Decision, decision func(kind, reason, rule string) Decision) (Decision, bool) {
+	if a.Kind == "read" && sharedReadAccess(a) == ownTaskFile {
+		return decision(Allow, "the worker's own task file", RuleTaskRead), true
+	}
 	if d, ok := namedEnvAllow(p, lead, m, a, decision); ok {
 		return d, true
 	}

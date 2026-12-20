@@ -3,6 +3,7 @@ package hook
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -25,7 +26,7 @@ func TestLineForAsk(t *testing.T) {
 		want string
 	}{
 		{"short", bus.Message{N: 15287, K: "ask", Ref: "peer-x", S: "exec git status"}, "ask 15287 peer-x: exec git status; duolog allow 15287 or duolog deny 15287"},
-		{"person", bus.Message{N: 7, K: "ask", Ref: "peer-x", P: true, S: "exec git push"}, "ask 7 peer-x: exec git push (person); the person runs duolog allow 7 or duolog deny 7"},
+		{"person", bus.Message{N: 7, K: "ask", Ref: "peer-x", P: true, S: "exec git push"}, "ask 7 peer-x: exec git push (person); the person runs duolog allow 7 or duolog deny 7 in a separate terminal"},
 		{"cut", bus.Message{N: 8, K: "ask", Ref: "p", S: long}, "ask 8 p: " + long[:77] + "...; duolog allow 8 or duolog deny 8"},
 		{"lines joined", bus.Message{N: 9, K: "ask", Ref: "p", S: "exec a\n  b\tc"}, "ask 9 p: exec a b c; duolog allow 9 or duolog deny 9"},
 		{"no ref", bus.Message{N: 10, K: "ask", From: "codex/review", S: "exec ls"}, "ask 10 codex/review: exec ls; duolog allow 10 or duolog deny 10"},
@@ -230,6 +231,24 @@ func TestOpenAskRepeatsUntilAnswered(t *testing.T) {
 	}
 	silent(t, PostTool(context.Background(), e))
 	silent(t, Prompt(context.Background(), e))
+}
+
+func TestStopDoesNotHoldForHeldCountOnly(t *testing.T) {
+	var held [][]byte
+	for i := 0; i < 3; i++ {
+		raw, err := json.Marshal(bus.Message{N: int64(i + 1), From: "peer-x", K: "status", S: fmt.Sprintf("s-%d", i)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, raw)
+	}
+	dir := t.TempDir()
+	if text, keep := presentFor(dir, held, nil, time.Now(), true); len(text) != 0 || len(keep) != 3 {
+		t.Fatalf("stop: %q, keep %d", text, len(keep))
+	}
+	if text, keep := presentFor(dir, held, nil, time.Now(), false); string(text) != "and 3 more: duolog inbox\n" || len(keep) != 3 {
+		t.Fatalf("prompt: %q, keep %d", text, len(keep))
+	}
 }
 
 func TestHeldLinesKeepTheirPointer(t *testing.T) {

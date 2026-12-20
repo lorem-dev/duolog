@@ -20,6 +20,7 @@ func workerSpec(d Deps, cfg *config.Config, opts Options, route coreroute.Route,
 	spec := run.Spec{SessionName: name, Route: route, Mode: wm.Level, Native: wm.Native, Network: wm.Network, WritableRoots: wm.WritableRoots, TaskDir: dir, Cwd: root, Prompt: caps.NeedsLine, Stdin: stdin, Persistent: route.Session == "resume", KeepMCP: needsKind(withoutBridged(opts.Needs, bridged), caps.KindMCP, caps.KindPlugin), KeepSkills: needsKind(opts.Needs, caps.KindSkill, caps.KindPlugin), MCP: bridged, ProtectedRoots: opts.ProtectedRoots}
 	spec.MCP = d.limitOwn(spec, opts.Needs, cfg.Capabilities.MCPTools, env)
 	spec.MaxTurns = opts.MaxTurns
+	spec.Timeout = resolveWorkerLimit(cfg, opts.WorkerTimeoutMinutes).Limit
 	return spec
 }
 

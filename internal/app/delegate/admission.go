@@ -2,6 +2,7 @@ package delegate
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/lorem-dev/duolog/internal/app/paidruns"
 	"github.com/lorem-dev/duolog/internal/core/config"
@@ -42,6 +43,23 @@ func (a *admissionState) resolve(ctx context.Context, cfg *config.Config, role s
 	}
 	ro.Balance = a.balance
 	return coreroute.Resolve(cfg, role, unavailable, ro)
+}
+
+// fallbackStatus is the status that a fallback route sends: the role moved
+// from its agent, or from prior, to the route's, with the route's reason.
+func fallbackStatus(route coreroute.Route, role, prior string, cfg *config.Config, ro coreroute.Options) string {
+	from := prior
+	if from == "" {
+		from = cfg.Roles[role].Use.Agent
+		if ro.Use != nil {
+			from = ro.Use.Agent
+		}
+	}
+	moved := fmt.Sprintf("role %s moved from %s to %s model=%s effort=%s", role, from, route.Agent, route.Model, route.Effort)
+	if route.Reason != "" {
+		moved += "; " + route.Reason
+	}
+	return moved
 }
 
 // admissionWait reports one synchronous wait, returning its clear function.

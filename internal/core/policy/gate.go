@@ -2,7 +2,6 @@
 package policy
 
 import (
-	"fmt"
 	"github.com/lorem-dev/duolog/internal/core/pathutil"
 	"path/filepath"
 	"regexp"
@@ -33,9 +32,13 @@ type Action struct {
 	// WideRead says that a resolved agent skill root is too wide to read. The
 	// gate sets it; without it no skill tree is granted.
 	WideRead func(string) bool `json:"-"`
-	// State is the project root whose .duolog folder recursive reads must avoid.
-	// Cwd resolves paths inside a read command. Neither is logged.
-	State, Cwd string `json:"-"`
+	// State is the project root that holds shared state. Cwd resolves the
+	// original paths in reads and commands. TaskDir is the delegate's own task
+	// folder, set by the launcher. ReadPath is the spelling received by the
+	// hook before it was resolved and made relative to Work. None is logged.
+	State, Cwd, TaskDir, ReadPath string `json:"-"`
+	// sharedState is what readOperand found for an exec operand.
+	sharedState sharedStateAccess
 	// Search marks a search tool's read. ShallowStar reads the /** that opens
 	// a code comment as /*, which reaches no store (placeable); the lead
 	// guard sets it, a worker's deny keeps ** recursive everywhere.
@@ -70,6 +73,10 @@ type Action struct {
 	// asWritten marks a line that plainDecision judges as written, which
 	// plainExec does not read again.
 	revision, asWritten bool
+	// cdRead uses operand parsing for a read following a tracked directory change.
+	// wholeLine judges a line as a whole, without following a leading cd
+	// (decideTrackedCd); only the tests set it, to compare the two.
+	cdRead, wholeLine bool
 }
 
 type Decision struct {
@@ -87,24 +94,20 @@ func PersonOnly(d Decision) bool { return d.Kind == Ask && d.Rule == RuleOutside
 // Evaluate applies denies before role and mode limits. Lead restrictions always
 // apply: no project setting can grant access that the lead does not have.
 // A POSIX line that plainExec reads is judged as written and then as the plain
-// line it is; see plainDecision.
-func Evaluate(p config.Policy, lead LeadRules, m mode.Mode, a Action) Decision {
-	m, a = leadMode(m, lead), withoutCdIntoCwd(a)
+// line it is; see plainDecision. The decision on the whole line then goes to
+// decideTrackedCd, with the line as it was given.
+func Evaluate(p config.Policy, lead LeadRules, m mode.Mode, a Action) (d Decision) {
+	m = leadMode(m, lead)
+	defer func(line Action) { d = decideTrackedCd(p, lead, m, line, d) }(a)
+	a = withoutCdIntoCwd(a)
 	decision := func(kind, reason, rule string) Decision {
 		if kind == Ask && a.Kind == "exec" && ExecOutside(a) {
 			rule = RuleOutside
 		}
 		return Decision{Kind: kind, Reason: reason, Rule: rule, Mode: m}
 	}
-	for _, rule := range p.Rules {
-		if err := validateRule(rule); err != nil {
-			return decision(Deny, err.Error(), "invalid policy")
-		}
-	}
-	for _, rule := range lead.Deny {
-		if err := validateRule(rule); err != nil {
-			return decision(Deny, err.Error(), "invalid lead policy")
-		}
+	if reason, rule := invalidPolicy(p, lead); rule != "" {
+		return decision(Deny, reason, rule)
 	}
 	if (a.Kind == "read" || a.Kind == "write") && a.Target != "" {
 		var reason string
@@ -122,7 +125,7 @@ func Evaluate(p config.Policy, lead LeadRules, m mode.Mode, a Action) Decision {
 	if a.Kind == "exec" && startsAgent(a.Target, a.Shell) {
 		return decision(Deny, "workers cannot start claude or codex; such a run is outside duolog's routing and quota", RuleAgentLaunch)
 	}
-	if a.Kind == "read" && stateReadAction(a) {
+	if a.Kind == "read" && stateReadDenied(a) {
 		return decision(Deny, "duolog state is not readable by workers", RuleState)
 	}
 	parts := []string{a.Target}
@@ -300,10 +303,6 @@ func roleCanWrite(p config.Policy, a Action) bool {
 	return !scoped
 }
 
-func cleanPath(path string) string {
-	return pathutil.Clean(path)
-}
-
 func matches(r config.Rule, a Action) bool {
 	if legacyMCP(r, a) {
 		return true
@@ -332,33 +331,6 @@ func matches(r config.Rule, a Action) bool {
 		}
 	}
 	return false
-}
-
-func validateRule(r config.Rule) error {
-	if r.Match == "" {
-		return fmt.Errorf("empty %s permission pattern", r.Action)
-	}
-	if r.ReadOnly && (r.Action != "mcp" || r.Decision != Allow) {
-		return fmt.Errorf("read_only marks an mcp allow rule only, not %s %s %q", r.Decision, r.Action, r.Match)
-	}
-	switch r.Action {
-	case "read", "write":
-		for _, pattern := range expandBraces(r.Match) {
-			if !doublestar.ValidatePattern(pathutil.Slashes(pattern)) {
-				return fmt.Errorf("invalid %s permission pattern %q", r.Action, r.Match)
-			}
-		}
-	case "exec", "net", "spawn", "unknown", "internal", "answer":
-	case "mcp":
-		for _, pattern := range expandBraces(r.Match) {
-			if server, tool, ok := strings.Cut(pattern, "/"); !ok || server == "" || tool == "" {
-				return fmt.Errorf("mcp permission pattern %q: write server/tool", r.Match)
-			}
-		}
-	default:
-		return fmt.Errorf("unknown permission action %q", r.Action)
-	}
-	return nil
 }
 
 // Exec globs deliberately treat '/' as an ordinary character.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -441,5 +442,66 @@ func TestGateKeepsRunEvidenceUntilFreshRead(t *testing.T) {
 	r := failing.refusal(failing.request("claude", workerenv.Worker, workerenv.Free, 504), ReasonFreeVariantPaid)
 	if r.Verdict != paidrules.Paid || !strings.Contains(r.Error(), "read:failed") {
 		t.Fatalf("failed read refusal: %+v", r)
+	}
+}
+
+// Stage names what the admission does: a read only while one runs anew, a
+// slot only while the request waits for one, and the check otherwise. A
+// quota refusal comes at once, without a stage that waits.
+func TestGateReportsStages(t *testing.T) {
+	// The stages of the request in flight; each read checks it runs at
+	// StageRead.
+	var current *[]Stage
+	world := func() *gateWorld {
+		w := newGateWorld(t)
+		w.gate.Cache.Read = func(ctx context.Context, p workerenv.Process) (quota.Snapshot, error) {
+			if n := len(*current); n == 0 || (*current)[n-1] != StageRead {
+				t.Errorf("a read ran at stage %v", *current)
+			}
+			return w.read(ctx, p)
+		}
+		return w
+	}
+	staged := func(req Request, got *[]Stage) Request {
+		current = got
+		req.Stage = func(s Stage) { *got = append(*got, s) }
+		return req
+	}
+	w := world()
+	w.cfg.Limits.SessionsByTier.Small = 1
+	var first []Stage
+	holder := w.acquire(staged(w.request("claude", workerenv.Worker, workerenv.Free, 801), &first))
+	if want := []Stage{StageCheck, StageRead, StageCheck}; !slices.Equal(first, want) || w.reads != 1 {
+		t.Fatalf("a first admission: stages %v, %d reads; want %v", first, w.reads, want)
+	}
+
+	// The slot is full: the request waits for it on the cached read, and its
+	// turn reads anew.
+	var waiting []bool
+	var second []Stage
+	req := staged(w.request("claude", workerenv.Worker, workerenv.Free, 802), &second)
+	req.Wait = SessionWait(w.cfg)
+	req.Waiting = func(on bool) { waiting = append(waiting, on) }
+	w.onWait = func(n int) {
+		if second[len(second)-1] != StageSlot {
+			t.Errorf("waited at stage %v", second)
+		}
+		if n == 1 {
+			w.finish(holder, paidrules.Settlement{})
+		}
+	}
+	w.acquire(req)
+	if want := []Stage{StageCheck, StageSlot, StageCheck, StageRead, StageCheck}; !slices.Equal(second, want) ||
+		!slices.Equal(waiting, []bool{true, false}) || w.reads != 2 {
+		t.Fatalf("a slot wait: stages %v, waiting %v, %d reads; want %v", second, waiting, w.reads, want)
+	}
+
+	// A window without headroom refuses at once: no slot stage, no wait.
+	w = world()
+	w.used = 99
+	var full []Stage
+	w.refused(staged(w.request("claude", workerenv.Worker, workerenv.Free, 811), &full), ReasonWindow)
+	if want := []Stage{StageCheck, StageRead, StageCheck}; !slices.Equal(full, want) || len(w.waits) != 0 {
+		t.Fatalf("a quota refusal: stages %v, waits %v; want %v", full, w.waits, want)
 	}
 }

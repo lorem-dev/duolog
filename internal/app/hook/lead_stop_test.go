@@ -3,11 +3,13 @@ package hook
 import (
 	"context"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/lorem-dev/duolog/internal/adapter/session"
+	"github.com/lorem-dev/duolog/internal/bus"
 )
 
 func stopReason(t *testing.T, out Output) string {
@@ -104,6 +106,71 @@ func TestLeadStopDeliversCompletionThatRacesWithStop(t *testing.T) {
 		t.Fatalf("completion lost at Stop: %q", reason)
 	}
 	silent(t, Stop(context.Background(), e))
+}
+
+func personAsk(t *testing.T, b *bus.Bus, to, summary string) int64 {
+	t.Helper()
+	n, err := b.Send(bus.Message{From: "claude/worker", To: to, K: "ask", Ref: "peer-x", S: summary, W: 120, P: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// A person-only ask blocks a Stop once, with the hint; later Stops and the
+// prompt keep it out of the way, and the prompt still shows it.
+func TestLeadStopBlocksOncePerPersonAsk(t *testing.T) {
+	e, reg, b := setup(t, "claude")
+	SessionStart(context.Background(), e)
+	n := personAsk(t, b, session.Address(lead(t, reg, e)), "exec cat ../x")
+	reason := stopReason(t, Stop(context.Background(), e))
+	for _, want := range []string{"exec cat ../x", "separate terminal", "duolog allow " + strconv.FormatInt(n, 10), "not inside this session"} {
+		if !strings.Contains(reason, want) {
+			t.Fatalf("reason %q lacks %q", reason, want)
+		}
+	}
+	silent(t, Stop(context.Background(), e))
+	silent(t, Stop(context.Background(), e))
+	if got := content(t, Prompt(context.Background(), e), "UserPromptSubmit"); !strings.Contains(got, "exec cat ../x") || !strings.Contains(got, "separate terminal") {
+		t.Fatalf("the prompt lost the ask: %q", got)
+	}
+}
+
+// An ask the prompt already showed does not hold the Stop, yet stays held.
+func TestLeadStopSkipsPersonAskAlreadyShown(t *testing.T) {
+	e, reg, b := setup(t, "claude")
+	SessionStart(context.Background(), e)
+	personAsk(t, b, session.Address(lead(t, reg, e)), "exec cat ../x")
+	content(t, Prompt(context.Background(), e), "UserPromptSubmit")
+	silent(t, Stop(context.Background(), e))
+	if got := content(t, Prompt(context.Background(), e), "UserPromptSubmit"); !strings.Contains(got, "exec cat ../x") {
+		t.Fatalf("the Stop dropped the held ask: %q", got)
+	}
+}
+
+// Asks the lead may answer repeat at every Stop, beside a person-only one.
+func TestLeadStopStillRepeatsLeadAsksAndPeerLines(t *testing.T) {
+	e, reg, b := setup(t, "claude")
+	SessionStart(context.Background(), e)
+	to := session.Address(lead(t, reg, e))
+	personAsk(t, b, to, "exec cat ../x")
+	ask(t, b, to, "exec go test")
+	for i := 0; i < 2; i++ {
+		reason := stopReason(t, Stop(context.Background(), e))
+		if !strings.Contains(reason, "exec go test") {
+			t.Fatalf("stop %d lost the lead ask: %q", i, reason)
+		}
+		if got := strings.Contains(reason, "separate terminal"); got != (i == 0) {
+			t.Fatalf("stop %d hint %v: %q", i, got, reason)
+		}
+	}
+	if err := reg.Record(session.Entry{ID: "peer-busy", Lead: id(e), Agent: "claude", Block: "block:peer"}); err != nil {
+		t.Fatal(err)
+	}
+	e.Peers = func(context.Context, string) []string { return []string{"peer-busy working"} }
+	if reason := stopReason(t, Stop(context.Background(), e)); !strings.Contains(reason, "duolog peer wait peer-busy") {
+		t.Fatalf("peer line lost: %q", reason)
+	}
 }
 
 // The restart note belongs to the prompt: a Stop neither delivers it nor moves

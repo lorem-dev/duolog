@@ -25,20 +25,16 @@ func hiddenDeny(p config.Policy, lead LeadRules, m mode.Mode, a Action, part str
 	if d, ok := innerCommandDeny(p, lead, m, a, part, false); ok {
 		return d, true
 	}
-	words := strings.Fields(part)
 	denies := denyRules(p, lead)
 	header := loopHeader(part)
 	writes := canWrite(part) || header && lineWrites
-	for _, word := range words[1:] {
-		target := pathWord(word)
-		if target == "" {
+	for _, word := range operandFields(part) {
+		written := pathWord(word)
+		if written == "" {
 			continue
 		}
-		if a.Work != "" {
-			target = RelativeTarget(a.Work, a.Cwd, expandHome(target))
-		}
-		target = cleanPath(target)
-		if header && StateRead(target) {
+		target := cleanPath(workTarget(a, written))
+		if header && headerStateRead(a, written, target) {
 			return Decision{Kind: Deny, Reason: "duolog state is not readable by workers", Rule: RuleState, Mode: m}, true
 		}
 		for _, rule := range denies {
@@ -51,6 +47,12 @@ func hiddenDeny(p config.Policy, lead LeadRules, m mode.Mode, a Action, part str
 		}
 	}
 	return Decision{}, false
+}
+
+// headerStateRead reports whether a loop header word, as written and as
+// target, names duolog state that a worker cannot read, as cat would.
+func headerStateRead(a Action, written, target string) bool {
+	return StateRead(target) || readOperand(a, a.Shell, written).sharedState == blockedSharedState
 }
 
 // redirectDeny holds a write deny for every file a redirect in the part writes.
@@ -94,10 +96,7 @@ func inputDeny(p config.Policy, lead LeadRules, m mode.Mode, a Action, part stri
 		shell = "windows"
 	}
 	for _, target := range inputTargets(part) {
-		if a.Work != "" {
-			target = RelativeTarget(a.Work, a.Cwd, expandHome(target))
-		}
-		d := Evaluate(p, lead, m, Action{Kind: "read", Target: target, Role: a.Role, Shell: shell})
+		d := Evaluate(p, lead, m, readOperand(a, shell, target))
 		if d.Kind == Deny {
 			d.Reason = "input redirect: " + d.Reason
 			return d, true

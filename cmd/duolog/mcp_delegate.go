@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -136,7 +137,7 @@ func mcpRunningTwin(in mcp.DelegateInput, target mcpDelegateTarget) (recPath, re
 		if r.State != "running" || r.Role != role || r.Lead != lead || checkoutKey(r.WorkRoot) != checkoutKey(work) || r.TaskPath != path.Join(".duolog", "tasks", r.ID, "task.md") {
 			continue
 		}
-		if r.Use != in.Use || r.Force != in.Force || r.SkipPreflight != in.SkipPreflight || !sameNeeds(r.AskedNeeds, in.Needs) {
+		if !sameOptions(r, in) {
 			continue
 		}
 		if got, err := os.ReadFile(filepath.Join(r.WorkRoot, filepath.FromSlash(r.TaskPath))); err == nil && bytes.Equal(got, data) {
@@ -144,6 +145,13 @@ func mcpRunningTwin(in mcp.DelegateInput, target mcpDelegateTarget) (recPath, re
 		}
 	}
 	return "", ""
+}
+
+// sameOptions reports whether the run of record r was started with the
+// options of call in: a call that differs in one is another run.
+func sameOptions(r delegate.Record, in mcp.DelegateInput) bool {
+	return r.Use == in.Use && r.Force == in.Force && r.SkipPreflight == in.SkipPreflight &&
+		r.WorkerTimeoutMinutes == delegate.ClampMinutes(in.WorkerTimeoutMinutes) && sameNeeds(r.AskedNeeds, in.Needs)
 }
 
 // sameNeeds reports whether a and b name the same needs, in any order.
@@ -175,7 +183,7 @@ func (d *cmdDeps) mcpDelegateStart(in mcp.DelegateInput, target mcpDelegateTarge
 		return "", "", err
 	}
 	dir := delegate.RecordDir(target.stateDir)
-	base := delegate.Record{ID: id, Role: in.Role, Lead: lead, TaskPath: rel, WorkRoot: work, State: "running", Started: time.Now().UTC(), Use: in.Use, AskedNeeds: slices.Clone(in.Needs), Force: in.Force, SkipPreflight: in.SkipPreflight}
+	base := delegate.Record{ID: id, Role: in.Role, Lead: lead, TaskPath: rel, WorkRoot: work, State: "running", Started: time.Now().UTC(), Use: in.Use, AskedNeeds: slices.Clone(in.Needs), Force: in.Force, SkipPreflight: in.SkipPreflight, WorkerTimeoutMinutes: delegate.ClampMinutes(in.WorkerTimeoutMinutes)}
 	if path, err = delegate.CreateRecord(dir, base, session.ProcessAlive); err != nil {
 		return "", "", err
 	}
@@ -208,6 +216,11 @@ func mcpDelegateArgv(exe string, in mcp.DelegateInput, rel, lead, path string) [
 	}
 	if len(in.Needs) > 0 {
 		argv = append(argv, "--needs", strings.Join(in.Needs, ","))
+	}
+	// The detached run takes the limit: wait false leaves the worker bound by
+	// it as a waiting call does.
+	if n := delegate.ClampMinutes(in.WorkerTimeoutMinutes); n > 0 {
+		argv = append(argv, "--worker-timeout", strconv.Itoa(n)+"m")
 	}
 	return argv
 }

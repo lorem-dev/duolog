@@ -38,13 +38,15 @@ type Record struct {
 	// TaskDir is the run's task copy, relative to its state dir, with "/"
 	// separators, such as tasks/task-123.
 	TaskDir string `json:"task_dir,omitempty"`
-	// Use, AskedNeeds, Force and SkipPreflight are the options the MCP call
-	// started the run with; a second call that differs in one is another run.
-	Use           string   `json:"use,omitempty"`
-	AskedNeeds    []string `json:"asked_needs,omitempty"`
-	Force         bool     `json:"force,omitempty"`
-	SkipPreflight bool     `json:"skip_preflight,omitempty"`
-	State         string   `json:"state"` // running, done, needs, run_here, failed
+	// Use, AskedNeeds, Force, SkipPreflight and WorkerTimeoutMinutes are the
+	// options the MCP call started the run with; a second call that differs in
+	// one is another run.
+	Use                  string   `json:"use,omitempty"`
+	AskedNeeds           []string `json:"asked_needs,omitempty"`
+	Force                bool     `json:"force,omitempty"`
+	SkipPreflight        bool     `json:"skip_preflight,omitempty"`
+	WorkerTimeoutMinutes int      `json:"worker_timeout_minutes,omitempty"`
+	State                string   `json:"state"` // running, done, needs, run_here, failed
 	// WaitReason names the admission wait while State is running. An empty
 	// reason and no Agent mean the child is still preparing its delegation.
 	WaitReason string     `json:"wait_reason,omitempty"`

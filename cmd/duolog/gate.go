@@ -198,12 +198,15 @@ func readGateActions(cmd *cobra.Command, root, agent string) ([]policy.Action, h
 		action.Work = work
 		workerFileAction(action, i, agent, work, envelope)
 		mainCheckoutReads(action, root, work)
+		if action.Kind == "read" || action.Kind == "exec" {
+			action.Cwd, action.State = envelope.Cwd, root
+			action.TaskDir = os.Getenv(policy.TaskDirEnv)
+		}
+		if action.Kind == "read" {
+			action.ReadPath = action.Target
+		}
 		if (action.Kind == "read" || action.Kind == "write") && action.Target != "" {
 			action.Target = policy.RelativeTarget(work, envelope.Cwd, action.Target)
-		}
-		if action.Kind == "exec" || action.Search {
-			action.Work, action.Cwd = work, envelope.Cwd
-			action.State = root
 		}
 	}
 	return actions, envelope, nil

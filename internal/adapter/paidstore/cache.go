@@ -88,6 +88,7 @@ func (c *Cache) Get(ctx context.Context,
 		s, cached := c.lookup(p.CacheKey, readNow, maxAge)
 		var readErr error
 		if !cached {
+			readStarts(ctx)
 			s, readErr = c.readOrRecall(ctx, p, readNow, maxAge)
 		}
 		if key := s.Billing.ProviderEnvKey; key != "" && key != p.ProviderEnvKey {
@@ -114,6 +115,22 @@ func (c *Cache) Get(ctx context.Context,
 			c.remember(p.CacheKey, s, readErr, maxAge)
 		}
 		return p, s, a, readErr
+	}
+}
+
+type readStartKey struct{}
+
+// WithReadStart returns ctx with fn, which Get calls just before it reads
+// the quota anew, and not when a cached read serves, so a caller that shows
+// what an admission does names a read only while one runs.
+func WithReadStart(ctx context.Context, fn func()) context.Context {
+	return context.WithValue(ctx, readStartKey{}, fn)
+}
+
+// readStarts calls the function WithReadStart put in ctx, if any.
+func readStarts(ctx context.Context) {
+	if fn, ok := ctx.Value(readStartKey{}).(func()); ok && fn != nil {
+		fn()
 	}
 }
 

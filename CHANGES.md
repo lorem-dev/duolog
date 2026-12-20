@@ -42,6 +42,28 @@
 
 ## Development
 
+### Changed
+
+- A worker may read a file in its task's Read list by a relative path after
+  one leading `cd` to an existing absolute folder. Path denies hold there too.
+
+### Fixed
+
+- Workers in linked worktrees can read their own task card and answer file in
+  the main checkout's state folder.
+- Read, `cat` and `sed -n` from a linked worktree no longer reach the main
+  checkout's state, such as other task cards and `config.local.yaml`.
+- The worker gate no longer crashes on a command with an empty word after a
+  shell keyword, such as `then ''`.
+- The lead's Stop hook no longer holds every turn for a person-only ask. It
+  shows a new one once, with a hint to answer it in a separate terminal.
+- The lead's Stop hook no longer holds a turn only to say "and N more: duolog
+  inbox".
+- Workers no longer stop at a fixed 30 minutes: `limits.worker_timeout_minutes`
+  sets the limit, up to 1440; `--worker-timeout` asks for less.
+- A delegation's `wait_reason` names its admission step, such as reading the
+  quota, instead of always saying it waits for quota.
+
 ## 1.11.3
 
 ### Changed

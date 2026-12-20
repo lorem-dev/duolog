@@ -254,6 +254,7 @@ func TestMCPDelegateSameTaskWithOtherOptionsIsAnotherRun(t *testing.T) {
 		"needs":          func(in *mcp.DelegateInput) { in.Needs = nil },
 		"force":          func(in *mcp.DelegateInput) { in.Force = true },
 		"skip_preflight": func(in *mcp.DelegateInput) { in.SkipPreflight = true },
+		"worker_timeout": func(in *mcp.DelegateInput) { in.WorkerTimeoutMinutes = 90 },
 	}
 	want := 1
 	for name, change := range variants {

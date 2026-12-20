@@ -497,10 +497,11 @@ A deny also holds inside any other command. `uv run git push` is denied like
 `git push`, and `sed -n p .env` is denied like `cat .env`. A directory change
 before another command, a shell glob, a program path with `..` and `git -c`
 ask in every mode, because the gate reads the command text and cannot see what
-they do. A `cd DIR &&` at the start of a line, where `DIR` is the folder the
-line already runs in, changes nothing: the gate judges the rest of the line,
-as a task's Check that names its own worktree, and `duolog remember` does the
-same from the folder it runs in. A path can match a deny
+they do. One exception: named reads of files in the task's Read list after a
+single leading directory change, described under the Read list. A leading
+`cd DIR &&` into the current folder leaves the gate to judge the rest of the
+line, as a task's Check that names its own worktree, and `duolog remember`
+does the same from the folder it runs in. A path can match a deny
 by accident: `go test ./secrets/...` is denied by the `secrets/` rule.
 
 A shell glob that can leave the work root needs the person. A segment that
@@ -678,6 +679,19 @@ such as `cat`, `wc` or `rg` on those paths, in every mode and role. It allows
 no write, no other command and no path that a deny rule, the state rule or
 the private store rule refuses.
 
+The Read list also covers relative file operands of named read commands
+after a single leading `cd DIR` or `cd -- DIR`. PowerShell accepts `cd DIR`,
+`sl DIR`, `Set-Location DIR` and `Set-Location -LiteralPath DIR`. Use `&&`, a
+semicolon or a newline after the directory change. Give an absolute path
+to an existing directory, unquoted or in single quotes. Use ASCII letters,
+digits, slashes, dots, underscores or hyphens, with a drive colon and
+backslashes only on Windows. UNC paths, `..` segments and a first folder
+name starting with a digit after a drive are excluded.
+The gate resolves symlinks before checking the Read list and checks the
+starting folder too if the command can run after a failed directory change.
+Git and commands that set their own working directory keep their usual
+checks.
+
 delegate leaves out an entry that is too wide, by the rule for Codex writable
 roots: a volume root, the home folder or a parent of it, or a path that holds
 or lies in a folder of credentials or agent settings, such as `~/.ssh`. The
@@ -722,12 +736,20 @@ The gate denies reads of duolog state before any policy allow. This protects
 other workers' commands, answers and session data. The rule is `duolog state`.
 It applies to `.duolog` folders at any depth, including outside the work root.
 
-A worker may list the `.duolog` folder itself. Inside it, these files stay
-readable:
+A worker may list the `.duolog` folder of its own checkout. Inside that
+folder, these files stay readable:
 
 - Markdown files at any depth, including task files and briefs.
-- `config.yaml`, `config.local.yaml`, `learned.yaml` and
-  `skill-tests/*.plan.yaml` at the paths shown.
+- `config.yaml`, `config.local.yaml` and `learned.yaml` directly in the
+  folder, and `skill-tests/*.plan.yaml`.
+
+A delegate in a linked worktree reads these files only in its own worktree's
+`.duolog` folder. From the main checkout's `.duolog` folder it can read just
+its own `task.md` and `answer.json`, by name and as regular files. Every other
+file there is denied, other tasks' cards and `config.local.yaml` included,
+whether a read tool, a read command, a redirect or a loop names it. For these
+reads, a spelling such as `.duolog.` or `.DUOLOG` counts as `.duolog` on every
+host.
 
 All other reads under `.duolog` are denied. These include logs, session files,
 cursors, the journal, `routing.learned.yaml` and task output captures.
@@ -819,9 +841,10 @@ In these commands, and in `cat`, `head`, `tail`, `sort`, `uniq`, `wc`, `cut`,
 is one word. A `<` or `>` inside its quotes redirects nothing. Other commands
 are read word by word, so a path inside `sh -c 'cat ../x'` still needs the
 person. A stream such as `/dev/null` is not a path outside the work root.
-A `cd` may work or fail, so a relative path after it is judged both from the
-folder the line starts in and from the folder `cd` leads to: in
+For paths that may leave the work root, the gate checks the starting folder
+and folders it can infer from POSIX directory changes. In
 `cd sub && cat link/a`, a symlink `sub/link` that leads out needs the person.
+A tracked leading directory change also checks path denies in both folders.
 A write through a dangling symlink goes where the symlink points, so
 `echo x > sub/dangling` needs the person when that place is outside. A `..`
 after a symlink goes up from where the symlink leads, so with `sub/link`

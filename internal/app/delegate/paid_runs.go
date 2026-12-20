@@ -97,23 +97,37 @@ type permitRun struct {
 	chargedUSD float64
 }
 
+// admissionReason is the wait reason of a worker of agent while its
+// admission is at stage s: what the gate is doing, never quota unless quota
+// holds it back, which no stage does.
+func admissionReason(agent string, s paidruns.Stage) string {
+	switch s {
+	case paidruns.StageRead:
+		return "reading " + agent + " quota"
+	case paidruns.StageSlot:
+		return "waiting for a " + agent + " session slot"
+	}
+	return "checking " + agent + " admission"
+}
+
 // admit acquires a permit for a worker of route described by in. A refusal
-// comes back as such, with no error.
+// comes back as such, with no error. The wait reason follows the gate's
+// stage from the start, so a caller that returns once admission waits
+// returns at once.
 func admit(ctx context.Context, g *paidruns.Gate, cfg *config.Config, in corelaunch.ProcessInput, route coreroute.Route,
 	role, class string, records []journal.Delegation, opts Options) (*permitRun, *paidruns.Refusal, error) {
-	clear := opts.admissionWait("waiting for " + route.Agent + " quota")
+	shown := admissionReason(route.Agent, paidruns.StageCheck)
+	clear := opts.admissionWait(shown)
 	defer clear()
-	waiting := func(on bool) {
-		if opts.Waiting != nil {
-			opts.Waiting(on)
-		}
-		if on {
-			opts.admissionWait("waiting for a " + route.Agent + " session slot")
+	stage := func(s paidruns.Stage) {
+		if reason := admissionReason(route.Agent, s); opts.AdmissionWait != nil && reason != shown {
+			shown = reason
+			opts.AdmissionWait(reason)
 		}
 	}
 	req := paidruns.Request{Input: in, Family: coreroute.Normalize(route.Agent, route.Model), Role: role, Class: class,
 		Records: records, Owner: paidruns.ProcessOwner(os.Getpid()), Calibration: opts.Calibration,
-		Wait: paidruns.SessionWait(cfg), Budget: opts.Budget, Waiting: waiting}
+		Wait: paidruns.SessionWait(cfg), Budget: opts.Budget, Waiting: opts.Waiting, Stage: stage}
 	permit, err := g.Acquire(ctx, req)
 	var refusal *paidruns.Refusal
 	if errors.As(err, &refusal) {
