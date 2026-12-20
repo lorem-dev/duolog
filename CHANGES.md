@@ -42,6 +42,8 @@
 
 ## Development
 
+## 1.11.4
+
 ### Changed
 
 - A worker may read a file in its task's Read list by a relative path after
