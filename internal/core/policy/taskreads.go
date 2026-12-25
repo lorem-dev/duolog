@@ -49,6 +49,8 @@ func outsideReadAllow(p config.Policy, lead LeadRules, a Action, readAsk *Decisi
 		return Decision{}, false
 	case a.OwnResult:
 		return decision(Allow, "the worker's own saved tool result or session temp file", "own tool results"), true
+	case readAsk == nil && (a.imageRead || !a.Search && a.Images.ReadFile(a.Cwd, a.ReadPath)):
+		return decision(Allow, "reads the worker's own generated image", ruleGeneratedImage), true
 	case readAsk == nil && (a.agentRead || agentReadTool(a, searchable(p, lead, a))):
 		return decision(Allow, "the agent's own skill files", "agent skills"), true
 	case readAsk == nil && (a.taskRead || taskReadTool(a, searchable(p, lead, a))):

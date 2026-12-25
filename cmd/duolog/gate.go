@@ -425,6 +425,7 @@ func workerFiles(action *policy.Action, first bool, agent, work string, e hookEn
 		action.WideRead = wideSkillRoot
 	}
 	ownClaudeFiles(action, first, agent, work, e)
+	ownCodexImages(action, agent, e)
 }
 
 // wideSkillRoot reports a resolved agent skill root that is too wide to read,

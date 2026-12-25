@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/bmatcuk/doublestar/v4"
 	configfile "github.com/lorem-dev/duolog/internal/adapter/config"
 	"github.com/lorem-dev/duolog/internal/core/config"
 	"github.com/lorem-dev/duolog/internal/core/pathutil"
@@ -158,16 +157,7 @@ func outsideWrite(changed, writes []string) []string {
 	}
 	var outside []string
 	for _, name := range changed {
-		clean := pathutil.Clean(name)
-		covered := false
-		for _, w := range writes {
-			match, _ := doublestar.Match(w, clean)
-			if match || w == "." || clean == w || strings.HasPrefix(clean, w+"/") {
-				covered = true
-				break
-			}
-		}
-		if !covered {
+		if !taskspec.WriteCovers(writes, pathutil.Clean(name)) {
 			outside = append(outside, name)
 		}
 	}
@@ -175,11 +165,14 @@ func outsideWrite(changed, writes []string) []string {
 }
 
 // workerRunEnv is what a worker's gate reads besides duolog's own names: the
-// run id, the worker mode's variables, the task folder and its Read paths.
-func workerRunEnv(runID, taskDir string, wm workerMode, reads []string) []string {
+// run id, the worker mode's variables, the task folder and its path lists.
+func workerRunEnv(runID, taskDir string, wm workerMode, reads, writes []string, generatedImages bool) []string {
 	env := append([]string{"DUOLOG_RUN=" + runID, policy.TaskDirEnv + "=" + taskDir}, wm.env()...)
 	if len(reads) > 0 {
 		env = append(env, policy.TaskReadsEnv+"="+policy.TaskReadsValue(reads))
+	}
+	if generatedImages && len(writes) > 0 {
+		env = append(env, policy.ImageWritesEnv+"="+policy.TaskReadsValue(writes))
 	}
 	return env
 }

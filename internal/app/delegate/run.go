@@ -381,7 +381,7 @@ func Run(ctx context.Context, d Deps, r Request) (out Outcome, err error) {
 		// worker mode's DUOLOG_NATIVE, DUOLOG_MODE when an entry applies, and
 		// the task's Read paths go through the build with the run id, so the
 		// account gate admits the environment the worker runs with.
-		runEnv := workerRunEnv(att.run, dir, wm, reads)
+		runEnv := workerRunEnv(att.run, dir, wm, reads, writes, d.Agents[route.Agent].GeneratedImages)
 		var base corelaunch.Process
 		if base, err = workerEnv(d.Build, workerInput(cfg, route, variant, leadID, role, root, opts.ProtectedRoots, runEnv, opts.Needs)); err != nil {
 			return out, err

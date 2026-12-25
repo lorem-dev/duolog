@@ -20,8 +20,6 @@ const (
 	Ask   = "ask"
 )
 
-const RuleOutside = "outside work root"
-
 type Action struct {
 	Kind   string `json:"kind"`
 	Target string `json:"target"`
@@ -59,6 +57,9 @@ type Action struct {
 	OwnResult bool `json:"-"`
 	// Temp is the hook's ClaudeTemp folders, whose files read commands may read.
 	Temp []string `json:"-"`
+	// Images is the generated-image scope of this Codex delegate hook.
+	Images    GeneratedImages `json:"-"`
+	imageRead bool
 	// Reads are the absolute paths, folders and globs that the task lists
 	// under Read, from TaskReadsEnv, never from the worker. Read tools and
 	// named read commands may read them.
@@ -87,9 +88,6 @@ type Decision struct {
 	// Native is the worker's native permission mode from DUOLOG_NATIVE.
 	Native string `json:"native,omitempty"`
 }
-
-// PersonOnly identifies an outside-work-root ask that needs the person's answer.
-func PersonOnly(d Decision) bool { return d.Kind == Ask && d.Rule == RuleOutside }
 
 // Evaluate applies denies before role and mode limits. Lead restrictions always
 // apply: no project setting can grant access that the lead does not have.
@@ -219,7 +217,7 @@ func Evaluate(p config.Policy, lead LeadRules, m mode.Mode, a Action) (d Decisio
 	if d, ok := planLimit(p, m, a, parts, uncertain, lineWrites, readAsk, decision); ok {
 		return d
 	}
-	if d, ok := envOrOutsideAllow(p, lead, m, a, readAsk, decision); ok {
+	if d, ok := envOrOutsideAllow(p, lead, m, a, parts, readAsk, decision); ok {
 		return d
 	}
 	if (a.Kind == "read" || a.Kind == "write") && outside(a.Target) {

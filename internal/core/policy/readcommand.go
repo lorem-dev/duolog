@@ -369,6 +369,7 @@ func readTargetDecision(p config.Policy, lead LeadRules, m mode.Mode, a Action, 
 		return Decision{Kind: Deny, Reason: "duolog state is not readable by workers", Rule: RuleState, Mode: m}, true
 	}
 	read.OwnResult = ownTempRead(a, written) || ownTempTarget(a, words, written)
+	read.imageRead = outside(read.Target) && generatedImageOperand(a, written)
 	read.taskRead = taskReadWord(a, written, searchable(p, lead, a))
 	read.agentRead = outside(read.Target) && agentReadWord(a, written, searchable(p, lead, a))
 	read.revision = revision

@@ -42,6 +42,11 @@
 
 ## Development
 
+### Fixed
+
+- Codex delegates can read their own generated images and copy them with
+  `cp` to file paths allowed by their task's Write list.
+
 ## 1.11.4
 
 ### Changed

@@ -432,7 +432,10 @@ func SyncFormats() agentsync.Formats {
 func delegateAgents() map[string]delegate.Agent {
 	out := map[string]delegate.Agent{}
 	for _, a := range Agents() {
-		d := delegate.Agent{Worker: a.Worker, Models: a.Models, Login: a.Login, Trust: a.Trust, Caps: a.Caps}
+		d := delegate.Agent{
+			Worker: a.Worker, Models: a.Models, Login: a.Login, Trust: a.Trust, Caps: a.Caps,
+			GeneratedImages: a.Facts.Name == codex.Facts.Name,
+		}
 		if a.Quota != nil {
 			// The gate reads through the same port, bound to the account's
 			// identity; delegate only learns that the agent has one.

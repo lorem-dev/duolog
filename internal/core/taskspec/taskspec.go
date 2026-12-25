@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bmatcuk/doublestar/v4"
 	"github.com/lorem-dev/duolog/internal/core/pathutil"
 )
 
@@ -164,6 +165,16 @@ func references(data []byte, work fs.FS) ([]Reference, error) {
 // file is name in fsys.
 func WritePaths(fsys fs.FS, name string) ([]string, error) {
 	return sectionPaths(fsys, name, "Write")
+}
+
+// WriteCovers reports whether a Write entry names target, a folder that
+// contains it, or a glob that matches it. Target is relative to the work root
+// and cleaned in the same form as WritePaths.
+func WriteCovers(writes []string, target string) bool {
+	return slices.ContainsFunc(writes, func(entry string) bool {
+		match, _ := doublestar.Match(entry, target)
+		return match || entry == "." || entry == target || strings.HasPrefix(target, entry+"/")
+	})
 }
 
 // ReadPaths returns the files, folders and globs that Read lists, by the

@@ -647,6 +647,18 @@ commands. Denies still apply; none grants execution or writes.
 | Hidden, credential or config files inside skills | Still ask, including `.netrc`, `auth.json`, `.mcp.json`, `settings.json` and folders/globs holding one |
 | Skill root linked to home or an agent config folder | Grants nothing; a link to another sufficiently narrow folder works |
 
+A Codex delegate can use a standalone named read command or a file read tool
+on regular files directly in its own `generated_images` session folder under
+`CODEX_HOME` (which defaults to `~/.codex`). The gate resolves symlinks in
+the Codex home before matching the folder and uses the session ID from the
+Codex hook. It accepts a single `cp` command with one source and one
+destination. The destination must be a file path in the task's Write list
+and the write rules and mode must allow it. Only `-n`, `-p` and `-f` are
+accepted. The copy exception refuses `--` and all other options.
+Use literal file paths with printable ASCII characters for the copy.
+Explicit command asks and denies still apply. The image and destination
+checks exclude symlinks, directory operands, `..` and globs.
+
 A Claude worker's session temp folder (its scratchpad) counts as its own;
 `$T` below stands for its path. Other sessions' folders need the person.
 

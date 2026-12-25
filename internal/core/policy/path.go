@@ -13,6 +13,11 @@ import (
 	"github.com/lorem-dev/duolog/internal/core/pathutil"
 )
 
+const RuleOutside = "outside work root"
+
+// PersonOnly identifies an outside-work-root ask that needs the person's answer.
+func PersonOnly(d Decision) bool { return d.Kind == Ask && d.Rule == RuleOutside }
+
 // outside reports whether a path leaves the work root; see pathutil.Outside.
 func outside(path string) bool {
 	return pathutil.Outside(path)
