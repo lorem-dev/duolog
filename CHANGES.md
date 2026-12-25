@@ -42,6 +42,8 @@
 
 ## Development
 
+## 1.11.5
+
 ### Fixed
 
 - Codex delegates can read their own generated images and copy them with
